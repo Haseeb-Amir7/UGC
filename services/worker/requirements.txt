@@ -1,0 +1,10 @@
+psycopg[binary]>=3.2
+httpx>=0.27
+numpy>=2.0
+opencv-python-headless>=4.10
+pillow>=10.4
+soundfile>=0.12
+kokoro-onnx==0.6.1
+rembg[cpu]>=2.0.60
+# optional, only for HF_VIDEO_SPACE:
+# gradio_client>=1.4

@@ -1,0 +1,10 @@
+import fs from "node:fs";
+import path from "node:path";
+import pg from "pg";
+const root = path.resolve(process.cwd(), "../..");
+const url = process.env.DATABASE_URL || "postgresql://ugc:ugc@localhost:5432/ugc";
+const client = new pg.Client({ connectionString: url });
+await client.connect();
+await client.query(fs.readFileSync(path.join(root, "db/schema.sql"), "utf8"));
+await client.end();
+console.log("schema applied");

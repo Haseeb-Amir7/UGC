@@ -1,0 +1,23 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# generated media and caches
+storage/
+!storage/.gitkeep
+
+# model weights (downloaded by scripts/setup.sh)
+services/worker/models/
+
+# python
+services/worker/.venv/
+__pycache__/
+*.pyc
+
+# node
+apps/web/node_modules/
+apps/web/.next/
+
+*.log
+.DS_Store
