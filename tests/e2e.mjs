@@ -32,6 +32,22 @@ for (const c of cases) {
     await page.waitForFunction((id) => document.querySelector(`[data-testid="angle-${id}"] img`), { timeout: 60000 }, a);
   }
   for (const [a, f] of Object.entries(c.photoViews || {})) { const inp = await page.$(`[data-testid="angle-${a}"] input[type=file]`); await inp.uploadFile(path.join(FIX, f)); }
+  if (c.frames) {
+    await page.click(`[data-testid="frame-${c.frames.id}"]`);
+    if (c.frames.mode) await click("Placement", c.frames.mode);
+    if (c.frames.size) await click("Frame size", c.frames.size);
+    await click("Variations", String(c.frames.count || 1));
+    await page.evaluate(() => [...document.querySelectorAll('[data-testid="frames"] button.btn-primary')][0].click());
+    await page.waitForFunction((n) => document.querySelectorAll('[data-testid="frame-result"]').length >= n || document.querySelector('[data-testid="frames"] .error-box'), { timeout: 120000 }, c.frames.count || 1);
+    const imgs = await page.evaluate(async () => Promise.all([...document.querySelectorAll('[data-testid="frame-result"] img')].map(async (im) => {
+      const b = new Uint8Array(await (await fetch(im.src)).arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); })));
+    const err = await page.evaluate(() => document.querySelector('[data-testid="frames"] .error-box')?.textContent);
+    if (err) console.log(`[${c.id}] frames error: ${err}`);
+    imgs.forEach((b, i) => fs.writeFileSync(path.join(OUT, `${c.id}_frame${i + 1}.png`), Buffer.from(b, "base64")));
+    console.log(`[${c.id}] ${imgs.length} frame image(s) saved`);
+    if (c.frames.useInVideo) await page.evaluate(() => [...document.querySelectorAll('[data-testid="frame-result"] button')].find((b) => b.textContent === "Use in video").click());
+    if (c.frames.only) { await page.close(); results.push({ id: c.id, ok: imgs.length > 0 }); continue; }
+  }
   await click("Language", c.lang); await click("Duration", c.dur); await click("Format", c.fmt); await click("Voice", c.voice);
   if (c.voiceName) await page.select("#voice", c.voiceName);
   if (c.tone) await click("Tone", c.tone);

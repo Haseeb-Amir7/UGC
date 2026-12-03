@@ -54,6 +54,22 @@ http.createServer((req, res) => {
       // Cloudflare FLUX.2 views: make a plausible "other angle" from the input image
       const form = await new Request("http://x", { method: "POST", headers: { "content-type": req.headers["content-type"] }, body: buf }).formData();
       const prompt = String(form.get("prompt"));
+      if (!prompt.startsWith("Show the exact same product")) {
+        // creative frame scene: gradient set + a stand-in "model" block; blend mode puts the reference product in
+        const w = Number(form.get("width")), h = Number(form.get("height"));
+        const args = ["-v", "error", "-y", "-f", "lavfi", "-i", `gradients=s=${w}x${h}:c0=0xd8c6b0:c1=0x8a6f5a:seed=3`];
+        let vf = `drawbox=x=${Math.round(w * 0.62)}:y=${Math.round(h * 0.25)}:w=${Math.round(w * 0.22)}:h=${Math.round(h * 0.6)}:color=0x3a2f2a@0.85:t=fill`;
+        if (form.get("input_image_0")) {
+          fs.writeFileSync("/tmp/mock_ref.png", Buffer.from(await form.get("input_image_0").arrayBuffer()));
+          args.push("-i", "/tmp/mock_ref.png");
+          vf = `[0:v]${vf}[bg];[1:v]scale=${Math.round(w * 0.4)}:-1[p];[bg][p]overlay=(W-w)/2:(H-h)/2`;
+          args.push("-filter_complex", vf);
+        } else args.push("-vf", vf);
+        args.push("-frames:v", "1", "/tmp/mock_scene.png");
+        execFileSync("ffmpeg", args);
+        console.log("SCENE", form.get("input_image_0") ? "blend" : "exact", w, h, prompt.slice(0, 50));
+        return json(res, 200, { result: { image: fs.readFileSync("/tmp/mock_scene.png").toString("base64") }, success: true });
+      }
       const img = Buffer.from(await form.get("input_image_0").arrayBuffer());
       fs.writeFileSync("/tmp/mock_in.png", img);
       const vf = /back/.test(prompt) ? "hflip,eq=brightness=-0.08" : /above/.test(prompt) ? "scale=iw:ih*0.55" : /below/.test(prompt) ? "scale=iw:ih*0.8,vflip,vflip" : /right/.test(prompt) ? "scale=iw*0.7:ih" : "scale=iw*0.7:ih,hflip";

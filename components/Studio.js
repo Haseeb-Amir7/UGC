@@ -4,6 +4,7 @@ import Segmented from "./Segmented";
 import { LANGUAGES, DURATIONS, ASPECTS, PREFERENCES, ANGLES, STATUS_LABELS, STATUS_ORDER, VOICE_MODES } from "@/lib/ui/options";
 import { VOICES, DEFAULT_VOICE, DEFAULT_TONE } from "@/lib/shared/voices";
 import { ANGLE_LIST } from "@/lib/shared/angles";
+import { FRAMES } from "@/lib/shared/frames";
 
 const PREVIEW_TEXT = { en: "Hi! This is how I will sound in your ad.", ur: "السلام علیکم! آپ کے اشتہار میں میری آواز ایسی ہوگی۔", hi: "नमस्ते! आपके विज्ञापन में मेरी आवाज़ ऐसी होगी।" };
 const TONE_OPTIONS = [{ value: "polite", label: "Polite & calm" }, { value: "friendly", label: "Friendly" }, { value: "confident", label: "Confident" }];
@@ -35,6 +36,11 @@ export default function Studio() {
   const [viewMsg, setViewMsg] = useState("");
   const [preview, setPreview] = useState({ busy: false, msg: "" });
   const previewCache = useRef(new Map());
+  const [frame, setFrame] = useState({ id: FRAMES[0].id, mode: FRAMES[0].mode, format: "4:5", count: 2 });
+  const [frameImgs, setFrameImgs] = useState([]);   // { url, blob, scene, frame, mode, format }
+  const [frameBusy, setFrameBusy] = useState(false);
+  const [frameMsg, setFrameMsg] = useState("");
+  const [sceneBg, setSceneBg] = useState(null);       // { blob, url, name }
   const set = (k) => (v) => setOpts((o) => ({ ...o, [k]: v }));
 
   useEffect(() => {
@@ -74,6 +80,27 @@ export default function Studio() {
       }
       setViewBusy((b) => ({ ...b, [a]: false }));
     }
+  }
+
+  async function makeFrames() {
+    setFrameMsg("");
+    if (!files.length) return setFrameMsg("Add the product photo first (left panel).");
+    if (!form.name.trim()) return setFrameMsg("Add the product name first.");
+    setFrameBusy(true);
+    const { generateFrameImage } = await import("@/lib/engine/frames");
+    const f = FRAMES.find((x) => x.id === frame.id);
+    for (let i = 0; i < frame.count; i++) {
+      try {
+        const out = await generateFrameImage({ file: files[0].file, frameId: frame.id, mode: frame.mode, format: frame.format, product: form.name.trim(),
+          seed: Math.floor(Math.random() * 1e9), accessCode: form.accessCode });
+        setFrameImgs((p) => [{ url: URL.createObjectURL(out.image), blob: out.image, scene: out.scene, frame: f.name, mode: out.mode, format: frame.format }, ...p]);
+      } catch (e) {
+        setFrameMsg(e.code === "quota" ? "Today's free AI image allowance is used up. Try again tomorrow." :
+          e.code === "not_configured" ? "Image frames need CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN on the server." : e.message);
+        break;
+      }
+    }
+    setFrameBusy(false);
   }
 
   async function playPreview() {
@@ -117,6 +144,7 @@ export default function Studio() {
         lang: opts.lang, duration: opts.duration, aspect: opts.aspect, angle: opts.angle || null, preference: opts.preference,
         voiceMode: opts.voiceMode, voiceFile, voice: opts.voice, tone: opts.tone, music: opts.music === "on",
         views: Object.entries(views).map(([angle, v]) => ({ angle, file: v.file, ai: v.ai })), accessCode: form.accessCode,
+        sceneBackground: sceneBg ? { blob: sceneBg.blob, name: sceneBg.name } : null,
         aiBackgrounds: Boolean(status?.background?.cloudflare),
       }, (ev) => setEvents((p) => [...p, ev]));
       const id = crypto.randomUUID();
@@ -231,11 +259,53 @@ export default function Studio() {
           </div>
           {status?.accessCodeRequired && <div className="field"><label htmlFor="code">Access code</label>
             <input id="code" className="input" type="password" value={form.accessCode} onChange={(e) => setForm({ ...form, accessCode: e.target.value })} /></div>}
+          {sceneBg && <div className="field"><label>Video background</label>
+            <div className="voice-row"><span className="hint">“{sceneBg.name}” frame scene (your real product moves on top)</span><button type="button" className="mini" onClick={() => setSceneBg(null)}>Remove</button></div></div>}
           <button className="btn btn-primary" disabled={busy}>{busy ? "Generating…" : "Generate ad"}</button>
           <p className="hint" style={{ marginTop: 8 }}>Keep this tab open while the ad renders (about a minute).</p>
         </form>
 
         <section>
+          <div className="card" data-testid="frames">
+            <h2>Image ads: pick a frame</h2>
+            <p className="hint" style={{ marginTop: -8, marginBottom: 12 }}>Uses the product photo and name from the left. Each image uses the free daily AI image allowance.</p>
+            <div className="frames">
+              {FRAMES.map((f) => (
+                <button type="button" key={f.id} className={`frame ${frame.id === f.id ? "on" : ""}`} aria-pressed={frame.id === f.id}
+                  onClick={() => setFrame((x) => ({ ...x, id: f.id, mode: f.mode }))} data-testid={`frame-${f.id}`}>
+                  <span className="frame-swatch" style={{ background: f.swatch }} />
+                  <span className="frame-name">{f.name}</span>
+                  <span className="frame-hint">{f.hint}</span>
+                </button>
+              ))}
+            </div>
+            <div className="row2" style={{ marginTop: 14 }}>
+              <div className="field"><label>Product placement</label>
+                <Segmented name="Placement" options={[{ value: "exact", label: "Exact product" }, { value: "blend", label: "AI blend" }]} value={frame.mode} onChange={(v) => setFrame((x) => ({ ...x, mode: v }))} />
+                <span className="hint">{frame.mode === "exact" ? "Your real photo is placed into the AI scene: label stays 100% correct." : "AI redraws the product in the scene: more natural hands, but text on the label can change."}</span></div>
+              <div className="field"><label>Size</label>
+                <Segmented name="Frame size" options={[{ value: "4:5", label: "4:5" }, { value: "9:16", label: "9:16" }, { value: "1:1", label: "1:1" }]} value={frame.format} onChange={(v) => setFrame((x) => ({ ...x, format: v }))} /></div>
+            </div>
+            <div className="field"><label>Variations</label>
+              <Segmented name="Variations" options={[{ value: 1, label: "1" }, { value: 2, label: "2" }, { value: 4, label: "4" }]} value={frame.count} onChange={(v) => setFrame((x) => ({ ...x, count: v }))} /></div>
+            <button type="button" className="btn btn-primary" onClick={makeFrames} disabled={frameBusy}>{frameBusy ? "Creating images…" : "Create images"}</button>
+            {frameMsg && <div className="error-box" style={{ marginTop: 10 }}>{frameMsg}</div>}
+            {frameImgs.length > 0 && (
+              <div className="frame-results">
+                {frameImgs.map((im, i) => (
+                  <div key={im.url} className="frame-result" data-testid="frame-result">
+                    <img src={im.url} alt="" style={{ aspectRatio: im.format.replace(":", "/") }} />
+                    <div className="chips"><span className="chip">{im.frame}</span><span className="chip">{im.mode === "exact" ? "Exact product" : "AI blend"}</span></div>
+                    <div className="actions">
+                      <a className="btn" href={im.url} download={`${form.name.trim().replace(/\W+/g, "_") || "ad"}_${im.frame.replace(/\W+/g, "_")}_${i + 1}.png`}>Download</a>
+                      {im.scene && <button type="button" className="btn" onClick={() => setSceneBg({ blob: im.scene, url: URL.createObjectURL(im.scene), name: im.frame })}>Use in video</button>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {(busy || events.length > 0) && (
             <div className="two-col">
               <div className="card">
