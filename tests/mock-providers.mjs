@@ -46,9 +46,22 @@ function speak(text) {
 function json(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { "Content-Type": "application/json" }); res.end(b); }
 
 http.createServer((req, res) => {
-  let raw = "";
-  req.on("data", (c) => (raw += c));
-  req.on("end", () => {
+  const chunks = [];
+  req.on("data", (c) => chunks.push(c));
+  req.on("end", async () => {
+    const buf = Buffer.concat(chunks);
+    if ((req.headers["content-type"] || "").startsWith("multipart/form-data")) {
+      // Cloudflare FLUX.2 views: make a plausible "other angle" from the input image
+      const form = await new Request("http://x", { method: "POST", headers: { "content-type": req.headers["content-type"] }, body: buf }).formData();
+      const prompt = String(form.get("prompt"));
+      const img = Buffer.from(await form.get("input_image_0").arrayBuffer());
+      fs.writeFileSync("/tmp/mock_in.png", img);
+      const vf = /back/.test(prompt) ? "hflip,eq=brightness=-0.08" : /above/.test(prompt) ? "scale=iw:ih*0.55" : /below/.test(prompt) ? "scale=iw:ih*0.8,vflip,vflip" : /right/.test(prompt) ? "scale=iw*0.7:ih" : "scale=iw*0.7:ih,hflip";
+      execFileSync("ffmpeg", ["-v", "error", "-y", "-i", "/tmp/mock_in.png", "-vf", `${vf},pad=max(iw\\,ih):max(iw\\,ih):(ow-iw)/2:(oh-ih)/2:color=0xececec,scale=1024:1024`, "/tmp/mock_out.png"]);
+      console.log("VIEW", prompt.slice(0, 60), "w=", form.get("width"));
+      return json(res, 200, { result: { image: fs.readFileSync("/tmp/mock_out.png").toString("base64") }, success: true });
+    }
+    const raw = buf.toString();
     const body = raw ? JSON.parse(raw) : {};
     console.log(req.method, req.url);
     if (req.url.startsWith("/groq/")) return json(res, 429, { error: "rate limited" });
@@ -71,6 +84,7 @@ http.createServer((req, res) => {
     }
     if (req.url.startsWith("/gemini429/")) return json(res, 429, { error: { message: "quota" } });
     if (req.url.startsWith("/gemini/")) {
+      console.log("VOICE", JSON.stringify(body.generation_config || body.generationConfig), JSON.stringify(body.input?.[0]?.content?.[0]?.annotations || []));
       const text = body.input?.[0]?.content?.[0]?.text || body.contents?.[0]?.parts?.[0]?.text || "";
       return json(res, 200, { steps: [{ content: [{ type: "audio", mime_type: "audio/wav", data: speak(text).toString("base64") }] }] });
     }

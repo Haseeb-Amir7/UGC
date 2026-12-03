@@ -2,6 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import Segmented from "./Segmented";
 import { LANGUAGES, DURATIONS, ASPECTS, PREFERENCES, ANGLES, STATUS_LABELS, STATUS_ORDER, VOICE_MODES } from "@/lib/ui/options";
+import { VOICES, DEFAULT_VOICE, DEFAULT_TONE } from "@/lib/shared/voices";
+import { ANGLE_LIST } from "@/lib/shared/angles";
+
+const PREVIEW_TEXT = { en: "Hi! This is how I will sound in your ad.", ur: "السلام علیکم! آپ کے اشتہار میں میری آواز ایسی ہوگی۔", hi: "नमस्ते! आपके विज्ञापन में मेरी आवाज़ ऐसी होगी।" };
+const TONE_OPTIONS = [{ value: "polite", label: "Polite & calm" }, { value: "friendly", label: "Friendly" }, { value: "confident", label: "Confident" }];
 
 const fmt = (ms) => new Date(ms).toLocaleTimeString([], { hour12: false });
 const mb = (b) => (b / 1048576).toFixed(1) + " MB";
@@ -24,7 +29,12 @@ export default function Studio() {
   const [history, setHistory] = useState([]);
   const [status, setStatus] = useState(null);
   const [form, setForm] = useState({ name: "", description: "", cta: "", accessCode: "" });
-  const [opts, setOpts] = useState({ lang: "en", duration: 10, aspect: "9:16", preference: "balanced", angle: "", voiceMode: "ai", gender: "female" });
+  const [opts, setOpts] = useState({ lang: "en", duration: 10, aspect: "9:16", preference: "balanced", angle: "", voiceMode: "ai", voice: DEFAULT_VOICE, tone: DEFAULT_TONE, music: "on" });
+  const [views, setViews] = useState({});            // angle -> { file, url, ai, model }
+  const [viewBusy, setViewBusy] = useState({});      // angle -> true while generating
+  const [viewMsg, setViewMsg] = useState("");
+  const [preview, setPreview] = useState({ busy: false, msg: "" });
+  const previewCache = useRef(new Map());
   const set = (k) => (v) => setOpts((o) => ({ ...o, [k]: v }));
 
   useEffect(() => {
@@ -35,6 +45,54 @@ export default function Studio() {
 
   async function refresh() {
     try { const { listAds } = await import("@/lib/engine/store"); setHistory(await listAds()); } catch { setHistory([]); }
+  }
+
+  function setView(angle, v) {
+    setViews((p) => { const n = { ...p }; if (v) n[angle] = v; else delete n[angle]; return n; });
+  }
+
+  function pickView(angle, list) {
+    const f = [...list].find((x) => /^image\/(jpeg|png|webp)$/.test(x.type));
+    if (f) setView(angle, { file: f, url: URL.createObjectURL(f), ai: false });
+  }
+
+  async function aiViews(angles) {
+    if (!files.length) return setViewMsg("Add the front photo first.");
+    setViewMsg("");
+    const { generateView } = await import("@/lib/engine/views");
+    for (const a of angles) {
+      setViewBusy((b) => ({ ...b, [a]: true }));
+      try {
+        const { blob, model } = await generateView(files[0].file, a, form.accessCode);
+        const f = new File([blob], `${a}.png`, { type: "image/png" });
+        setView(a, { file: f, url: URL.createObjectURL(f), ai: true, model });
+      } catch (e) {
+        setViewMsg(e.code === "quota" ? "Free AI image allowance for today is used up. Upload real photos instead, or try tomorrow." :
+          e.code === "not_configured" ? "AI angles need CLOUDFLARE keys on the server. You can still upload real photos of each side." : `Could not generate ${a}: ${e.message}`);
+        setViewBusy((b) => ({ ...b, [a]: false }));
+        break;
+      }
+      setViewBusy((b) => ({ ...b, [a]: false }));
+    }
+  }
+
+  async function playPreview() {
+    const key = `${opts.voice}|${opts.tone}|${opts.lang}`;
+    try {
+      let url = previewCache.current.get(key);
+      if (!url) {
+        setPreview({ busy: true, msg: "" });
+        const r = await fetch("/api/voice", { method: "POST", headers: { "Content-Type": "application/json", ...(form.accessCode ? { "x-access-code": form.accessCode } : {}) },
+          body: JSON.stringify({ lines: [PREVIEW_TEXT[opts.lang]], lang: opts.lang, voice: opts.voice, tone: opts.tone }) });
+        if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.code === "quota" ? "Today's free voice limit is used up." : j.code === "not_configured" ? "AI voice is not configured on this server." : j.error || `HTTP ${r.status}`); }
+        url = URL.createObjectURL(await r.blob());
+        previewCache.current.set(key, url);
+      }
+      setPreview({ busy: false, msg: "" });
+      new Audio(url).play();
+    } catch (e) {
+      setPreview({ busy: false, msg: e.message });
+    }
   }
 
   function pick(list) {
@@ -57,7 +115,8 @@ export default function Studio() {
       const out = await generateAd({
         file: files[0].file, name: form.name, description: form.description, cta: form.cta.trim() || null,
         lang: opts.lang, duration: opts.duration, aspect: opts.aspect, angle: opts.angle || null, preference: opts.preference,
-        voiceMode: opts.voiceMode, voiceFile, gender: opts.gender, accessCode: form.accessCode,
+        voiceMode: opts.voiceMode, voiceFile, voice: opts.voice, tone: opts.tone, music: opts.music === "on",
+        views: Object.entries(views).map(([angle, v]) => ({ angle, file: v.file, ai: v.ai })), accessCode: form.accessCode,
         aiBackgrounds: Boolean(status?.background?.cloudflare),
       }, (ev) => setEvents((p) => [...p, ev]));
       const id = crypto.randomUUID();
@@ -104,6 +163,31 @@ export default function Studio() {
             </div>
             <input ref={fileRef} data-testid="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => pick(e.target.files)} />
           </div>
+          <div className="field">
+            <label>More angles (optional)</label>
+            <span className="hint">Add real photos of other sides, or let AI create them from your front photo. The ad will turn the product side to side and from bottom to top.</span>
+            <div className="angles">
+              {ANGLE_LIST.map((a) => {
+                const v = views[a.id];
+                return (
+                  <div key={a.id} className="angle" data-testid={`angle-${a.id}`}>
+                    <div className="angle-thumb">
+                      {viewBusy[a.id] ? <span className="hint">Creating…</span> : v ? <img src={v.url} alt="" /> : <span className="hint">{a.label}</span>}
+                      {v && <span className={`badge ${v.ai ? "ai" : ""}`}>{v.ai ? "AI" : "Photo"}</span>}
+                    </div>
+                    <div className="angle-actions">
+                      <label className="mini">Upload<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => pickView(a.id, e.target.files)} /></label>
+                      {status?.views?.cloudflare && <button type="button" className="mini" disabled={viewBusy[a.id]} onClick={() => aiViews([a.id])}>AI</button>}
+                      {v && <button type="button" className="mini" onClick={() => setView(a.id, null)} aria-label={`Remove ${a.label}`}>✕</button>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {status?.views?.cloudflare && <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => aiViews(ANGLE_LIST.filter((a) => !views[a.id]).map((a) => a.id))}>Create all missing angles with AI</button>}
+            {Object.values(views).some((v) => v.ai) && <span className="hint">AI angles are guesses for the sides it cannot see (especially the back). Check them and remove any that do not match your product.</span>}
+            {viewMsg && <span className="hint" style={{ color: "var(--err)" }}>{viewMsg}</span>}
+          </div>
           <div className="field"><label htmlFor="name">Product name</label>
             <input id="name" className="input" maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. LUMA Glow Serum" /></div>
           <div className="field"><label htmlFor="description">What it does</label>
@@ -116,7 +200,22 @@ export default function Studio() {
           </div>
           <div className="field"><label>Voiceover</label><Segmented name="Voice" options={VOICE_MODES} value={opts.voiceMode} onChange={set("voiceMode")} />
             <span className="hint">{VOICE_MODES.find((v) => v.value === opts.voiceMode)?.hint}{opts.voiceMode === "ai" && status && !status.voice.gemini ? " (not configured on this server: will fall back to no voice)" : ""}</span></div>
-          {opts.voiceMode === "ai" && <div className="field"><label>Voice</label><Segmented name="Gender" options={[{ value: "female", label: "Female" }, { value: "male", label: "Male" }]} value={opts.gender} onChange={set("gender")} /></div>}
+          {opts.voiceMode === "ai" && (
+            <>
+              <div className="field"><label htmlFor="voice">Voice</label>
+                <div className="voice-row">
+                  <select id="voice" className="select" value={opts.voice} onChange={(e) => set("voice")(e.target.value)}>
+                    <optgroup label="Female">{VOICES.filter((v) => v.gender === "F").map((v) => <option key={v.id} value={v.id}>{v.id} · {v.style}</option>)}</optgroup>
+                    <optgroup label="Male">{VOICES.filter((v) => v.gender === "M").map((v) => <option key={v.id} value={v.id}>{v.id} · {v.style}</option>)}</optgroup>
+                  </select>
+                  <button type="button" className="btn" onClick={playPreview} disabled={preview.busy}>{preview.busy ? "…" : "▶ Preview"}</button>
+                </div>
+                <span className="hint">{preview.msg || "Preview uses 1 of the free daily voice requests (heard once, then replayed for free)."}</span>
+              </div>
+              <div className="field"><label>Tone</label><Segmented name="Tone" options={TONE_OPTIONS} value={opts.tone} onChange={set("tone")} /></div>
+            </>
+          )}
+          <div className="field"><label>Background music</label><Segmented name="Music" options={[{ value: "on", label: "Soft music" }, { value: "off", label: "Off" }]} value={opts.music} onChange={set("music")} /></div>
           {opts.voiceMode === "upload" && (
             <div className="field"><label>Your voiceover</label>
               <input ref={voiceRef} data-testid="voice" type="file" accept="audio/*" className="input" onChange={(e) => setVoiceFile(e.target.files[0] || null)} />
@@ -169,7 +268,7 @@ export default function Studio() {
                     <dt>Duration</dt><dd>{result.meta.duration_s.toFixed(2)}s · {mb(result.meta.size_bytes)}</dd>
                     <dt>Script</dt><dd className="mono">{result.meta.script_source}</dd>
                     <dt>Voice</dt><dd className="mono">{result.meta.voice}{result.meta.voice_speed > 1 ? ` @ ${result.meta.voice_speed}x` : ""}</dd>
-                    <dt>Visuals</dt><dd>Real product cutout · {result.meta.backgrounds[0]} backgrounds</dd>
+                    <dt>Visuals</dt><dd>Real product cutout{result.meta.views?.length ? ` + angles: ${result.meta.views.join(", ")}` : ""} · {result.meta.backgrounds[0]} backgrounds</dd>
                     <dt>Made in</dt><dd>{result.meta.total_s}s</dd>
                     <dt>QA</dt><dd className={result.qa.passed ? "ok" : "bad"}>{result.qa.passed ? "All checks passed" : "Some checks failed"}</dd>
                   </dl>

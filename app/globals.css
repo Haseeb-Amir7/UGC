@@ -124,3 +124,16 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .rtl { direction: rtl; font-family: "Noto Nastaliq Urdu", var(--font); line-height: 2; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 980px) { .two-col { grid-template-columns: 1fr; } }
+
+.angles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 6px; }
+.angle { display: flex; flex-direction: column; gap: 4px; }
+.angle-thumb { position: relative; aspect-ratio: 1; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface-2); display: grid; place-items: center; overflow: hidden; text-align: center; padding: 4px; }
+.angle-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.angle-thumb .hint { font-size: 11px; line-height: 1.2; }
+.badge { position: absolute; top: 4px; left: 4px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 99px; background: var(--text); color: #fff; }
+.badge.ai { background: var(--accent); }
+.angle-actions { display: flex; gap: 4px; justify-content: center; }
+.mini { font-size: 11px; font-weight: 600; padding: 3px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); cursor: pointer; }
+.mini:hover { border-color: var(--text); }
+.voice-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+@media (max-width: 520px) { .angles { grid-template-columns: repeat(3, 1fr); } }

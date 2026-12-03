@@ -34,6 +34,10 @@ through small Vercel API routes that keep the keys secret. The Python worker rem
 | QA by re-decoding the file: playable, duration ±0.15 s, resolution, every scene's decoded frame matches the rendered frame, audio present, voice in each scene | Tested |
 | History of ads saved in the browser (IndexedDB), download, delete | Tested (save + list) |
 | Access code to protect free quotas on a public URL | Tested (401 without code) |
+| Voice picker: 20 calm/polite Gemini voices (female and male), tone (Polite & calm default, Friendly, Confident), preview button | Tested with mock (chosen voice and tone reach the API) |
+| Background music on/off | Tested (silent ad passes QA when the user chooses it) |
+| More angles: upload real photos of right/back/left/top/bottom, or generate them with AI (Cloudflare FLUX.2 klein 4B, free daily allowance); AI views marked "AI" for user review | Upload tested; AI generation tested with mock |
+| Product turns: side and back views turn like a turntable in the benefit scene; bottom and top views tilt in the intro | Tested (visual review) |
 | AI video clips | **Not included**: no free, ongoing video-generation API exists (only one-time trial credits) |
 
 ## Measured (headless Chromium, 2 vCPU, software encoding)
@@ -53,3 +57,5 @@ through small Vercel API routes that keep the keys secret. The Python worker rem
 3. Gemini TTS free tier is about 10 requests a day, so about 10 AI-voiced ads a day per key.
 4. The tab must stay open while rendering. Ads are stored per browser, not in the cloud.
 5. Without a script AI key, scripts are generic templates.
+6. AI angles are guesses for sides the model cannot see, especially the back and the bottom. Real photos of each side are always more accurate.
+7. The product "turn" is made from still angles (turntable flip), not a true 3D spin.

@@ -9,5 +9,6 @@ export async function GET() {
     script: { groq: Boolean(env.GROQ_API_KEY), openrouter: Boolean(env.OPENROUTER_API_KEY), template: true },
     voice: { gemini: Boolean(env.GEMINI_API_KEY), model: env.GEMINI_TTS_MODEL },
     background: { cloudflare: Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN), procedural: true },
+    views: { cloudflare: Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN) },
   });
 }

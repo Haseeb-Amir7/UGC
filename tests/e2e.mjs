@@ -27,7 +27,15 @@ for (const c of cases) {
   if (c.desc) await page.type("#description", c.desc);
   if (c.code) await page.type("#code", c.code);
   const click = (group, label) => page.evaluate((g, l) => { const b = [...document.querySelectorAll(`[aria-label="${g}"] button`)].find((x) => x.textContent.trim().startsWith(l)); if (!b) throw new Error(`no ${g}/${l}`); b.click(); }, group, label);
+  for (const a of c.aiViews || []) {
+    await page.evaluate((id) => [...document.querySelectorAll(`[data-testid="angle-${id}"] button`)].find((b) => b.textContent === "AI").click(), a);
+    await page.waitForFunction((id) => document.querySelector(`[data-testid="angle-${id}"] img`), { timeout: 60000 }, a);
+  }
+  for (const [a, f] of Object.entries(c.photoViews || {})) { const inp = await page.$(`[data-testid="angle-${a}"] input[type=file]`); await inp.uploadFile(path.join(FIX, f)); }
   await click("Language", c.lang); await click("Duration", c.dur); await click("Format", c.fmt); await click("Voice", c.voice);
+  if (c.voiceName) await page.select("#voice", c.voiceName);
+  if (c.tone) await click("Tone", c.tone);
+  if (c.music) await click("Music", c.music);
   if (c.voiceFile) { await new Promise((r) => setTimeout(r, 200)); const v = await page.$('input[data-testid="voice"]'); await v.uploadFile(c.voiceFile); }
   const t0 = Date.now();
   await page.click("button.btn-primary");
