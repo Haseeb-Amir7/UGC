@@ -1,5 +1,8 @@
 # PROVIDER_REGISTRY.md
 
+> **Update 3 Dec 2026:** Phase 1.5 implements a simplified chain in `lib/server/` (script: Groq → OpenRouter → templates; voice: Gemini TTS → upload → none; backgrounds: Cloudflare → procedural). The full registry below is the target design.
+
+
 How every AI capability is registered, selected, health-checked and replaced. No application code calls a model SDK directly; it calls an **engine**, which asks the **router** for a provider.
 
 ---

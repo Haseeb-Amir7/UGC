@@ -1,0 +1,213 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Segmented from "./Segmented";
+import { LANGUAGES, DURATIONS, ASPECTS, PREFERENCES, ANGLES, STATUS_LABELS, STATUS_ORDER, VOICE_MODES } from "@/lib/ui/options";
+
+const fmt = (ms) => new Date(ms).toLocaleTimeString([], { hour12: false });
+const mb = (b) => (b / 1048576).toFixed(1) + " MB";
+
+function StatusChip({ status }) {
+  const cls = status === "completed" ? "completed" : status === "failed" ? "failed" : "active";
+  return <span className={`status ${cls}`}><span className="dot" />{STATUS_LABELS[status] || status}</span>;
+}
+
+export default function Studio() {
+  const fileRef = useRef(null);
+  const voiceRef = useRef(null);
+  const [files, setFiles] = useState([]);
+  const [voiceFile, setVoiceFile] = useState(null);
+  const [over, setOver] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [events, setEvents] = useState([]);
+  const [result, setResult] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [status, setStatus] = useState(null);
+  const [form, setForm] = useState({ name: "", description: "", cta: "", accessCode: "" });
+  const [opts, setOpts] = useState({ lang: "en", duration: 10, aspect: "9:16", preference: "balanced", angle: "", voiceMode: "ai", gender: "female" });
+  const set = (k) => (v) => setOpts((o) => ({ ...o, [k]: v }));
+
+  useEffect(() => {
+    fetch("/api/status").then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
+    try { setForm((f) => ({ ...f, accessCode: localStorage.getItem("ugc-access") || "" })); } catch {}
+    refresh();
+  }, []);
+
+  async function refresh() {
+    try { const { listAds } = await import("@/lib/engine/store"); setHistory(await listAds()); } catch { setHistory([]); }
+  }
+
+  function pick(list) {
+    const imgs = [...list].filter((f) => /^image\/(jpeg|png|webp)$/.test(f.type)).slice(0, 1);
+    if (!imgs.length) { setError("Please add a JPG, PNG or WebP product photo."); return; }
+    if (imgs[0].size > 15 * 1024 * 1024) { setError("Photo is larger than 15 MB."); return; }
+    setError(""); setFiles(imgs.map((f) => ({ file: f, url: URL.createObjectURL(f) })));
+  }
+
+  async function generate(e) {
+    e.preventDefault();
+    setError(""); setResult(null); setEvents([]);
+    if (!files.length) return setError("Add a product photo.");
+    if (!form.name.trim()) return setError("Add the product name.");
+    if (opts.voiceMode === "upload" && !voiceFile) return setError("Choose your voiceover audio file, or pick another voice option.");
+    try { localStorage.setItem("ugc-access", form.accessCode); } catch {}
+    setBusy(true);
+    try {
+      const { generateAd } = await import("@/lib/engine/pipeline");
+      const out = await generateAd({
+        file: files[0].file, name: form.name, description: form.description, cta: form.cta.trim() || null,
+        lang: opts.lang, duration: opts.duration, aspect: opts.aspect, angle: opts.angle || null, preference: opts.preference,
+        voiceMode: opts.voiceMode, voiceFile, gender: opts.gender, accessCode: form.accessCode,
+        aiBackgrounds: Boolean(status?.background?.cloudflare),
+      }, (ev) => setEvents((p) => [...p, ev]));
+      const id = crypto.randomUUID();
+      const record = { id, createdAt: Date.now(), name: form.name.trim(), lang: opts.lang, duration: opts.duration, aspect: opts.aspect, ...out };
+      setResult({ ...record, url: URL.createObjectURL(out.blob) });
+      try { const { saveAd } = await import("@/lib/engine/store"); await saveAd(record); refresh(); } catch {}
+      if (typeof window !== "undefined") window.__lastAd = { meta: out.meta, qa: out.qa, size: out.blob.size };
+    } catch (err) {
+      setEvents((p) => [...p, { status: "failed", message: err.message || String(err), at: Date.now() }]);
+      setError(err.message || String(err));
+      if (typeof window !== "undefined") window.__lastError = err.message || String(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id) {
+    const { deleteAd } = await import("@/lib/engine/store"); await deleteAd(id); refresh();
+    if (result?.id === id) setResult(null);
+  }
+
+  const current = events.length ? events[events.length - 1].status : null;
+  const reached = new Set(events.map((e) => e.status));
+  const idx = STATUS_ORDER.indexOf(current);
+  const fileName = (r) => `${r.name.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_") || "ad"}_${r.aspect.replace(":", "x")}_${r.duration}s_${r.lang}.mp4`;
+
+  return (
+    <main className="page">
+      <div className="page-head">
+        <div><h1>Studio</h1><p className="sub">Your real product, a 5 to 10 second ad, rendered to MP4 right here in your browser.</p></div>
+      </div>
+      <div className="grid-studio">
+        <form className="card" onSubmit={generate}>
+          <h2>New ad</h2>
+          {error && <div className="error-box">{error}</div>}
+          <div className="field">
+            <label>Product photo</label>
+            <div className={`drop ${over ? "over" : ""}`} onClick={() => fileRef.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+              onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files); }}>
+              <strong>Drop a product photo</strong> or click to browse
+              <div className="hint">JPG, PNG or WebP. Plain backgrounds cut out best. Transparent PNGs skip background removal.</div>
+              {files.length > 0 && <div className="thumbs">{files.map((f) => <img key={f.url} src={f.url} alt="" />)}</div>}
+            </div>
+            <input ref={fileRef} data-testid="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => pick(e.target.files)} />
+          </div>
+          <div className="field"><label htmlFor="name">Product name</label>
+            <input id="name" className="input" maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. LUMA Glow Serum" /></div>
+          <div className="field"><label htmlFor="description">What it does</label>
+            <textarea id="description" className="textarea" maxLength={1200} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="Key benefits and who it is for. The script only claims what you write here." /></div>
+          <div className="field"><label>Language</label><Segmented name="Language" options={LANGUAGES} value={opts.lang} onChange={set("lang")} /></div>
+          <div className="row2">
+            <div className="field"><label>Duration</label><Segmented name="Duration" options={DURATIONS.map((d) => ({ value: d, label: `${d}s` }))} value={opts.duration} onChange={set("duration")} /></div>
+            <div className="field"><label>Format</label><Segmented name="Format" options={ASPECTS} value={opts.aspect} onChange={set("aspect")} /></div>
+          </div>
+          <div className="field"><label>Voiceover</label><Segmented name="Voice" options={VOICE_MODES} value={opts.voiceMode} onChange={set("voiceMode")} />
+            <span className="hint">{VOICE_MODES.find((v) => v.value === opts.voiceMode)?.hint}{opts.voiceMode === "ai" && status && !status.voice.gemini ? " (not configured on this server: will fall back to no voice)" : ""}</span></div>
+          {opts.voiceMode === "ai" && <div className="field"><label>Voice</label><Segmented name="Gender" options={[{ value: "female", label: "Female" }, { value: "male", label: "Male" }]} value={opts.gender} onChange={set("gender")} /></div>}
+          {opts.voiceMode === "upload" && (
+            <div className="field"><label>Your voiceover</label>
+              <input ref={voiceRef} data-testid="voice" type="file" accept="audio/*" className="input" onChange={(e) => setVoiceFile(e.target.files[0] || null)} />
+              <span className="hint">Read the script lines with a short pause between them. Any phone recording works.</span></div>
+          )}
+          <div className="row2">
+            <div className="field"><label htmlFor="angle">Angle</label>
+              <select id="angle" className="select" value={opts.angle} onChange={(e) => set("angle")(e.target.value)}>
+                {ANGLES.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+              </select></div>
+            <div className="field"><label htmlFor="cta">CTA (optional)</label>
+              <input id="cta" className="input" maxLength={60} value={form.cta} onChange={(e) => setForm({ ...form, cta: e.target.value })} placeholder="Shop now" /></div>
+          </div>
+          {status?.accessCodeRequired && <div className="field"><label htmlFor="code">Access code</label>
+            <input id="code" className="input" type="password" value={form.accessCode} onChange={(e) => setForm({ ...form, accessCode: e.target.value })} /></div>}
+          <button className="btn btn-primary" disabled={busy}>{busy ? "Generating…" : "Generate ad"}</button>
+          <p className="hint" style={{ marginTop: 8 }}>Keep this tab open while the ad renders (about a minute).</p>
+        </form>
+
+        <section>
+          {(busy || events.length > 0) && (
+            <div className="two-col">
+              <div className="card">
+                <h2>Progress</h2>
+                <ul className="steps">
+                  {STATUS_ORDER.map((s, i) => {
+                    const failed = current === "failed" && s === [...reached].filter((x) => x !== "failed").pop();
+                    const cls = failed ? "failed" : current === s && busy ? "current" : reached.has(s) || i < idx || current === "completed" ? "done" : "";
+                    return <li key={s} className={cls}><span className="tick">{cls === "done" ? "✓" : cls === "failed" ? "!" : ""}</span>{STATUS_LABELS[s]}</li>;
+                  })}
+                </ul>
+              </div>
+              <div className="card"><h2>Activity</h2>
+                <div className="log" data-testid="log">{events.map((e, i) => <div key={i}><time>{fmt(e.at)}</time><span>{e.message}</span></div>)}</div>
+              </div>
+            </div>
+          )}
+
+          {result && (
+            <div className="card" data-testid="result">
+              <div className="grid-detail">
+                <div>
+                  <div className="player"><video src={result.url} controls playsInline autoPlay muted loop /></div>
+                  <div className="actions"><a className="btn btn-accent" href={result.url} download={fileName(result)}>Download MP4</a></div>
+                </div>
+                <div>
+                  <h2>Output</h2>
+                  <dl className="kv">
+                    <dt>Export</dt><dd>{result.meta.export_resolution} · {result.meta.fps}fps · H.264 · {result.meta.audio_codec?.toUpperCase() || "no audio"}</dd>
+                    <dt>Duration</dt><dd>{result.meta.duration_s.toFixed(2)}s · {mb(result.meta.size_bytes)}</dd>
+                    <dt>Script</dt><dd className="mono">{result.meta.script_source}</dd>
+                    <dt>Voice</dt><dd className="mono">{result.meta.voice}{result.meta.voice_speed > 1 ? ` @ ${result.meta.voice_speed}x` : ""}</dd>
+                    <dt>Visuals</dt><dd>Real product cutout · {result.meta.backgrounds[0]} backgrounds</dd>
+                    <dt>Made in</dt><dd>{result.meta.total_s}s</dd>
+                    <dt>QA</dt><dd className={result.qa.passed ? "ok" : "bad"}>{result.qa.passed ? "All checks passed" : "Some checks failed"}</dd>
+                  </dl>
+                  {result.meta.audio_codec === "opus" && <p className="hint" style={{ marginTop: 10 }}>This browser can only encode Opus audio. For best compatibility with Instagram and TikTok, make ads in Chrome or Edge on Windows or Mac (AAC audio).</p>}
+                  <h2 style={{ marginTop: 18 }}>Scenes</h2>
+                  <table className="tbl"><tbody>
+                    {result.scenes.map((s, i) => <tr key={i}><td className="mono">{s.start.toFixed(1)}–{s.end.toFixed(1)}s</td><td>{s.purpose}</td><td className={result.lang === "ur" ? "rtl" : ""}>{s.voice}</td></tr>)}
+                  </tbody></table>
+                  <h2 style={{ marginTop: 18 }}>Quality checks</h2>
+                  <table className="tbl"><tbody>
+                    {result.qa.checks.map((c) => <tr key={c.check}><td className={c.ok ? "ok" : "bad"}>{c.ok ? "Pass" : "Fail"}</td><td>{c.check.replaceAll("_", " ")}</td>
+                      <td className="hint mono">{typeof c.detail === "string" ? c.detail : `${c.detail.length} scenes checked`}</td></tr>)}
+                  </tbody></table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <h2 style={{ marginTop: 24 }}>Your ads (saved in this browser)</h2>
+          {history.length === 0 ? <div className="empty">No ads yet. Upload a product photo to make your first ad.</div> : (
+            <div className="ads-grid">
+              {history.map((a) => (
+                <div key={a.id} className="ad-card">
+                  <div className="ad-thumb" style={{ aspectRatio: a.aspect.replace(":", "/") }}><img src={URL.createObjectURL(a.poster)} alt="" /></div>
+                  <div className="ad-meta">
+                    <div className="ad-title">{a.name}</div>
+                    <div className="chips"><span className="chip">{a.aspect}</span><span className="chip">{a.duration}s</span><span className="chip">{a.lang.toUpperCase()}</span></div>
+                    <div className="actions" style={{ marginTop: 8 }}>
+                      <a className="btn" href={URL.createObjectURL(a.blob)} download={fileName(a)}>Download</a>
+                      <button className="btn" onClick={() => remove(a.id)}>Delete</button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

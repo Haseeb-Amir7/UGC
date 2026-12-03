@@ -1,8 +1,0 @@
-.git
-.env
-storage
-**/node_modules
-**/.next
-**/.venv
-services/worker/models
-**/__pycache__

@@ -1,5 +1,8 @@
 # ARCHITECTURE.md
 
+> **Update 3 Dec 2026:** rendering moved to the browser (WebCodecs) and hosted AI is called through Vercel API routes. See IMPLEMENTATION_STATUS.md. The server worker design below is kept for a future paid server.
+
+
 AI UGC Ad Studio. Target: real, playable 5 / 8 / 10 second ads, 9:16 default, product-accurate, built on swappable open models, zero mandatory paid services in development.
 
 Stack decision: **Next.js (App Router, TypeScript) for UI + API, Python workers for AI and media.**

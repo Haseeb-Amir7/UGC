@@ -1,78 +1,55 @@
 # IMPLEMENTATION_STATUS.md
 
-Last updated: 2 Dec 2026. Phase 1 (core pipeline) complete.
+Last updated: 3 Dec 2026. **Phase 1.5: browser rendering + free APIs (no server, no GPU, no payment).**
 
-## Decisions applied (from review)
+## Why the architecture changed
 
-| Decision | Applied |
-|---|---|
-| JavaScript for Next.js frontend and API | Yes, no TypeScript files |
-| Python only for AI, FFmpeg, media | Yes: worker only |
-| English, Urdu, Hindi | Yes: scripts, voice, captions (RTL Nastaliq and Devanagari shaping) |
-| Exclude license-restricted models | Yes: LTX-2, HunyuanVideo, FLUX dev/9B, XTTS, Wav2Lip not integrated |
-| Hosted GPU optional, never require payment | Yes: no Modal code in Phase 1; HF Space adapter is off by default |
-| No paid APIs or infrastructure | Yes |
+The Phase 1 Python worker needed an always-on machine with ~2.5 GB RAM. Vercel functions cannot run it
+(2 GB memory, 300 s limit, 4.5 MB request bodies, no shared disk) and Hugging Face no longer offers free
+Docker CPU. Video rendering therefore moved into the user's browser (WebCodecs), and hosted AI is called
+through small Vercel API routes that keep the keys secret. The Python worker remains in git history
+(commit f5fd713) for a future paid server.
 
-## Status legend
+## Legend
 
-- **Tested** = exercised end to end in this environment and verified by output.
-- **Tested with mock** = our adapter code verified against a local stand-in server; the real service was not reachable from the build environment.
-- **Not tested** = code exists, not executed.
+- **Tested** = exercised in headless Chromium through the real UI; MP4 verified again with ffprobe.
+- **Tested with mock** = our integration code verified against a local stand-in; the real service could not be reached from the build environment.
 
 ## Features
 
-| Feature | Status | Evidence |
-|---|---|---|
-| Product upload API (multipart, JPG/PNG/WebP magic-byte check, 15 MB limit, up to 5 images) | Tested | Valid uploads 201; missing image, non-image file, bad language, bad duration all rejected with 400 |
-| Postgres schema + job queue (SKIP LOCKED, NOTIFY) | Tested | 10-job batch processed |
-| Background removal (rembg isnet-general-use, CPU) + alpha passthrough + matte fallback | Tested | 3 products; transparent PNG skips segmentation |
-| Brand palette extraction | Tested | Used for backgrounds and CTA |
-| Template script writer (EN/UR/HI, 3 angles, short variants for 5 to 8 s) | Tested | All matrix jobs |
-| LLM chain: Groq, OpenRouter, Ollama (OpenAI-compatible) with fallback, retries, JSON validation, language-script validation | Tested with mock | 429 on first provider then success on second; usage rows written |
-| Script fit from measured TTS audio: LLM rewrite, speed up to 1.12x, try next direction, drop benefit scene, clear error | Tested | Mock rewrite path; real direction switching on Hindi 5 s |
-| Kokoro-82M voice EN / HI, Urdu via Urdu phonemes + Hindi voice | Tested | Voice present in every scene window (QA) |
-| espeak-ng voice fallback | Not tested in a job | Code path only |
-| Procedural studio backgrounds | Tested | All matrix jobs |
-| Cloudflare Workers AI backgrounds | Tested with mock | Response parsing, cover-fit, fallback |
-| AI hero clip via HF ZeroGPU Space | Not tested (service unreachable here) | Compositing of a stand-in 704x1280 clip into a 1080x1920 ad is tested (`tests/test_hero_clip.py`) |
-| Compositor: sub-pixel motion, contact shadow, wide-product fitting, CTA pill | Tested | Visual review of frames in all 3 aspects |
-| Captions: ASS with libass shaping, product name kept whole, Latin runs in Urdu switched to Latin font | Tested | Visual review EN / UR / HI |
-| Original procedural music + whooshes, voice ducking, loudness normalize to -14 LUFS | Tested | Audio QA levels |
-| Single-pass H.264 encode (yuv420p, +faststart, AAC 48 kHz) | Tested | ffprobe |
-| QA gate: validity, duration ±0.1 s, resolution, codec, audio present, full decode, A/V sync, voice in each window, product visible per scene (masked template match vs real cutout) | Tested | Caught 2 real bugs during development (wide product cropped; dark product false negative) |
-| Content-addressed step cache; retry reuses completed steps | Tested | Retry logs show reused cutout, script, voice |
-| Crash recovery (heartbeat, re-queue after 120 s, max 3 attempts) | Tested | Worker killed mid-render by OOM; job re-queued and completed on another worker |
-| SSE live status (real events only) | Tested | Stream captured with curl |
-| File serving with HTTP Range (video seeking), path traversal guard | Tested | 206 partial content; traversal 403 |
-| Docker: one `docker compose up` runs Postgres, worker and web (Ubuntu 26.04 base, Python 3.13 via uv, locked deps, models baked in) | Tested | 4 ads (EN/UR/HI, all aspects) rendered inside containers, QA passed. The official `postgres:16` image could not be pulled in the build sandbox, so a local stand-in was used for that one service |
-| Web UI: studio form, recent ads, detail page (player, progress, activity log, scenes, QA, provider calls), variants, providers page | Partly tested | Pages build and return 200; APIs they call are tested. **Not clicked through in a browser** (no browser available in the build environment) |
-
-## Measured results (2 vCPU, 8 GB RAM, CPU only, no hosted providers)
-
-Regression batch: 10 ads, 3 products, all 3 languages, all 3 durations, all 3 aspects, all 3 modes. **10/10 completed, 10/10 QA passed.**
-
-| Metric | Value |
+| Feature | Status |
 |---|---|
-| Total time per ad (cold caches) | 10 s to 45 s, average 23.7 s |
-| 10 s 9:16 ad | ~25 s (render ~22 s of that) |
-| 5 s 1:1 ad, Fast mode | ~10 s |
-| Retry with warm cache | ~8 s |
-| Output size, 10 s 1080x1920 | ~4.4 MB (Balanced), ~11.6 MB (Best) |
-| Worker peak RAM | ~2.5 GB |
+| Upload photo, product name, description, language, duration, format, angle, CTA | Tested |
+| Background removal in browser (silueta, Apache-2.0, onnxruntime-web, model served from our domain); transparent PNG passthrough; border-matte fallback | Tested |
+| Palette extraction, procedural studio backgrounds | Tested |
+| Script: Groq → OpenRouter → built-in templates; language-script validation; shorten-to-fit | Tested with mock (incl. Groq 429 fallback); templates tested |
+| Voice: Gemini TTS, all lines in ONE request to save the free daily quota; split into lines at pauses | Tested with mock (speech generated by espeak-ng) |
+| Voice: upload your own recording, split at pauses | Tested |
+| Voice: none (captions + music) and automatic fallback when quota is used up | Tested |
+| Script fit from measured audio: shorten via LLM, speed up to 1.1x, drop benefit scene, clear error | Tested |
+| AI backgrounds via Cloudflare Workers AI, fallback to studio backgrounds | Tested with mock |
+| Motion, contact shadow, captions, headline, tag, CTA pill; Urdu RTL Nastaliq and Devanagari shaping by the browser; product names never split | Tested (visual review EN/UR/HI) |
+| Original synthesized music + whooshes with voice ducking | Tested |
+| MP4: WebCodecs H.264 High 1080p 30 fps; AAC where the browser supports it, Opus otherwise | H.264 + Opus tested; **AAC path not testable here** (Linux Chromium has no AAC encoder; Chrome on Windows/Mac does) |
+| QA by re-decoding the file: playable, duration ±0.15 s, resolution, every scene's decoded frame matches the rendered frame, audio present, voice in each scene | Tested |
+| History of ads saved in the browser (IndexedDB), download, delete | Tested (save + list) |
+| Access code to protect free quotas on a public URL | Tested (401 without code) |
+| AI video clips | **Not included**: no free, ongoing video-generation API exists (only one-time trial credits) |
+
+## Measured (headless Chromium, 2 vCPU, software encoding)
+
+| Ad | Time |
+|---|---|
+| 10 s 9:16 | 40 to 51 s |
+| 8 s 1:1 | 23 s |
+| 5 s 16:9 | 21 s |
+
+10/10 test ads passed QA. A normal laptop with hardware encoding should be faster.
 
 ## Known limitations
 
-1. **No live hosted provider was tested.** The build environment's network blocks Groq, OpenRouter, Cloudflare and Hugging Face. Adapters are tested against local mocks. First run on your machine should confirm each key.
-2. **Without an LLM key, scripts are generic templates.** English can lift one short benefit clause from the description; Urdu and Hindi templates do not include product-specific claims.
-3. **Urdu voice** uses Kokoro's Hindi voices with Urdu phonemes. Spoken Urdu and Hindi share phonology so it is intelligible, but native Urdu listeners should review it.
-4. **No AI presenter or lip-sync yet** (Phase 3). No hand-to-product shots.
-5. **Composited motion is template-based** (4 scene templates). It is clean and product-accurate but not as dynamic as real UGC footage.
-6. **Test products are synthetic images** generated by `scripts/make_fixtures.py`. Real product photos need testing, especially reflective or transparent packaging.
-7. Running 2 workers on 8 GB RAM triggered an out-of-memory kill. One worker per ~3 GB.
-
-## Next (Phase 2 candidates)
-
-- Verify Groq / OpenRouter / Cloudflare / one Wan 2.2 Space with real keys on your machine.
-- Storyboard editor: edit a line or on-screen label, re-render only that scene.
-- More motion templates per angle; brand logo upload for the CTA.
-- Then AI presenters (MuseTalk, MIT) on optional free GPU.
+1. Live Groq, OpenRouter, Gemini and Cloudflare calls are untested (blocked from the build environment). First real run should confirm each key.
+2. Gemini's TTS docs do not list Urdu explicitly for the newest model; Urdu must be checked with a real key. Fallbacks: upload your own voice, or no voice.
+3. Gemini TTS free tier is about 10 requests a day, so about 10 AI-voiced ads a day per key.
+4. The tab must stay open while rendering. Ads are stored per browser, not in the cloud.
+5. Without a script AI key, scripts are generic templates.

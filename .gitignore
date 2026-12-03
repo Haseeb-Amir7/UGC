@@ -3,21 +3,14 @@
 .env.*
 !.env.example
 
-# generated media and caches
-storage/
-!storage/.gitkeep
+# dependencies and build output
+node_modules/
+.next/
+public/ort/
 
-# model weights (downloaded by scripts/setup.sh)
-services/worker/models/
-
-# python
-services/worker/.venv/
-__pycache__/
-*.pyc
-
-# node
-apps/web/node_modules/
-apps/web/.next/
+# test output
+tests/out/
 
 *.log
 .DS_Store
+__pycache__/
