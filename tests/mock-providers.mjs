@@ -57,8 +57,11 @@ http.createServer((req, res) => {
       if (!prompt.startsWith("Show the exact same product")) {
         // creative frame scene: gradient set + a stand-in "model" block; blend mode puts the reference product in
         const w = Number(form.get("width")), h = Number(form.get("height"));
-        const args = ["-v", "error", "-y", "-f", "lavfi", "-i", `gradients=s=${w}x${h}:c0=0xd8c6b0:c1=0x8a6f5a:seed=3`];
-        let vf = `drawbox=x=${Math.round(w * 0.62)}:y=${Math.round(h * 0.25)}:w=${Math.round(w * 0.22)}:h=${Math.round(h * 0.6)}:color=0x3a2f2a@0.85:t=fill`;
+        const hash = [...prompt].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+        const c0 = (hash & 0xffffff).toString(16).padStart(6, "0"), c1 = ((hash >>> 5) & 0xffffff).toString(16).padStart(6, "0");
+        const args = ["-v", "error", "-y", "-f", "lavfi", "-i", `gradients=s=${w}x${h}:c0=0x${c0}:c1=0x${c1}:seed=${hash % 100}`];
+        const person = /model|hands|person/.test(prompt);
+        let vf = person ? `drawbox=x=${Math.round(w * 0.62)}:y=${Math.round(h * 0.25)}:w=${Math.round(w * 0.22)}:h=${Math.round(h * 0.6)}:color=0x3a2f2a@0.85:t=fill` : "null";
         if (form.get("input_image_0")) {
           fs.writeFileSync("/tmp/mock_ref.png", Buffer.from(await form.get("input_image_0").arrayBuffer()));
           args.push("-i", "/tmp/mock_ref.png");

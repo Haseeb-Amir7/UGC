@@ -32,21 +32,39 @@ for (const c of cases) {
     await page.waitForFunction((id) => document.querySelector(`[data-testid="angle-${id}"] img`), { timeout: 60000 }, a);
   }
   for (const [a, f] of Object.entries(c.photoViews || {})) { const inp = await page.$(`[data-testid="angle-${a}"] input[type=file]`); await inp.uploadFile(path.join(FIX, f)); }
-  if (c.frames) {
-    await page.click(`[data-testid="frame-${c.frames.id}"]`);
-    if (c.frames.mode) await click("Placement", c.frames.mode);
-    if (c.frames.size) await click("Frame size", c.frames.size);
-    await click("Variations", String(c.frames.count || 1));
+  if (c.set) {
+    // bulk photo set -> select -> video
+    if (c.set.people) await click("People", c.set.people);
+    await click("Frame size", c.set.size || "9:16");
+    await click("Variations", String(c.set.count));
+    await click("Language", c.lang); await click("Duration", c.dur); await click("Format", c.fmt); await click("Voice", c.voice);
     await page.evaluate(() => [...document.querySelectorAll('[data-testid="frames"] button.btn-primary')][0].click());
-    await page.waitForFunction((n) => document.querySelectorAll('[data-testid="frame-result"]').length >= n || document.querySelector('[data-testid="frames"] .error-box'), { timeout: 120000 }, c.frames.count || 1);
+    await page.waitForFunction((n) => document.querySelectorAll('[data-testid="frame-result"]').length >= n || document.querySelector('[data-testid="frames"] .error-box'), { timeout: 300000 }, c.set.count);
+    const n = await page.evaluate(() => document.querySelectorAll('[data-testid="frame-result"]').length);
+    console.log(`[${c.id}] ${n} images in the set`);
     const imgs = await page.evaluate(async () => Promise.all([...document.querySelectorAll('[data-testid="frame-result"] img')].map(async (im) => {
       const b = new Uint8Array(await (await fetch(im.src)).arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); })));
-    const err = await page.evaluate(() => document.querySelector('[data-testid="frames"] .error-box')?.textContent);
-    if (err) console.log(`[${c.id}] frames error: ${err}`);
-    imgs.forEach((b, i) => fs.writeFileSync(path.join(OUT, `${c.id}_frame${i + 1}.png`), Buffer.from(b, "base64")));
-    console.log(`[${c.id}] ${imgs.length} frame image(s) saved`);
-    if (c.frames.useInVideo) await page.evaluate(() => [...document.querySelectorAll('[data-testid="frame-result"] button')].find((b) => b.textContent === "Use in video").click());
-    if (c.frames.only) { await page.close(); results.push({ id: c.id, ok: imgs.length > 0 }); continue; }
+    imgs.forEach((b64, i) => fs.writeFileSync(path.join(OUT, `${c.id}_img${i + 1}.png`), Buffer.from(b64, "base64")));
+    for (const i of c.set.unselect || []) await page.evaluate((k) => document.querySelectorAll('[data-testid="frame-result"]')[k].click(), i);
+    const t0 = Date.now();
+    await page.click('[data-testid="make-video"]');
+    await page.waitForFunction(() => window.__lastAd || window.__lastError, { timeout: 300000 });
+    const res = await page.evaluate(async () => {
+      if (window.__lastError) return { error: window.__lastError };
+      const v = document.querySelector('[data-testid="result"] video');
+      const u = new Uint8Array(await (await fetch(v.src)).arrayBuffer()); let bin = ""; for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode(...u.subarray(i, i + 32768));
+      return { b64: btoa(bin), meta: window.__lastAd.meta, qa: window.__lastAd.qa, log: [...document.querySelectorAll('[data-testid="log"] span')].map((s) => s.textContent) };
+    });
+    if (res.error) { console.log(`FAIL ${c.id}: ${res.error}`); results.push({ id: c.id, ok: false }); }
+    else {
+      fs.writeFileSync(path.join(OUT, `${c.id}.mp4`), Buffer.from(res.b64, "base64"));
+      if (c.screenshot) await page.screenshot({ path: path.join(OUT, `${c.id}_ui.png`), fullPage: true });
+      console.log(`${res.qa.passed ? "PASS" : "QA-FAIL"} ${c.id} (${((Date.now() - t0) / 1000).toFixed(1)}s) gallery=${res.meta.gallery}`);
+      for (const ch of res.qa.checks) console.log(`  ${ch.ok ? "ok " : "BAD"} ${ch.check}: ${typeof ch.detail === "string" ? ch.detail : JSON.stringify(ch.detail)}`);
+      console.log(res.log.filter((l) => !l.startsWith("Rendered")).join("\n"));
+      results.push({ id: c.id, ok: res.qa.passed });
+    }
+    await page.close(); continue;
   }
   await click("Language", c.lang); await click("Duration", c.dur); await click("Format", c.fmt); await click("Voice", c.voice);
   if (c.voiceName) await page.select("#voice", c.voiceName);

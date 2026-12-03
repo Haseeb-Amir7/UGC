@@ -40,7 +40,8 @@ through small Vercel API routes that keep the keys secret. The Python worker rem
 | Product turns: side and back views turn like a turntable in the benefit scene; bottom and top views tilt in the intro | Tested (visual review) |
 | Image ads: 10 creative frames (Oversized hero, Reach out, Many hands, Bloom, Splash, Neon room, Studio podium, Summer flat lay, Floating pastel, Glow close-up), sizes 4:5 / 9:16 / 1:1, 1 to 4 variations, download PNG | Tested with mock (Cloudflare FLUX.2 klein 4B) |
 | Exact product mode: AI scene without product + real product composited with scene-tinted shadow; AI blend mode: product sent as reference | Tested with mock |
-| Use a frame scene as the video background (real product animates on top) | Tested |
+| Photo set: 14 frames (8 with model, 6 product only), filter With model / Without model, create 4 / 8 / 10 / 12 images in one go, select or deselect each, download selected | Tested with mock (12 images) |
+| Video ad from selected photos: images spread across the script scenes with push-in / pull-out camera moves and zoom dissolves, captions, voice, CTA placed low | Tested (EN 12 images, UR product-only 8, HI with-model 10) |
 | AI video clips | **Not included**: no free, ongoing video-generation API exists (only one-time trial credits) |
 
 ## Measured (headless Chromium, 2 vCPU, software encoding)
