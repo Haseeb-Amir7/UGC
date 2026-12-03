@@ -1,4 +1,4 @@
-# Optional: local Postgres for development. Alternatively use a free Neon database URL in .env.
+# Full app on one machine, CPU only:  docker compose up -d --build   then open http://localhost:3000
 services:
   postgres:
     image: postgres:16
@@ -6,7 +6,45 @@ services:
       POSTGRES_USER: ugc
       POSTGRES_PASSWORD: ugc
       POSTGRES_DB: ugc
-    ports: ["5432:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ugc -d ugc"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  worker:
+    build: { context: ., target: worker }
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://ugc:ugc@postgres:5432/ugc
+      STORAGE_DIR: /data/storage
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    build: { context: ., target: web }
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://ugc:ugc@postgres:5432/ugc
+      STORAGE_DIR: /data/storage
+    volumes:
+      - storage:/data/storage
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  storage:

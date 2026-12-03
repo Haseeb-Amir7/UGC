@@ -44,6 +44,7 @@ Last updated: 2 Dec 2026. Phase 1 (core pipeline) complete.
 | Crash recovery (heartbeat, re-queue after 120 s, max 3 attempts) | Tested | Worker killed mid-render by OOM; job re-queued and completed on another worker |
 | SSE live status (real events only) | Tested | Stream captured with curl |
 | File serving with HTTP Range (video seeking), path traversal guard | Tested | 206 partial content; traversal 403 |
+| Docker: one `docker compose up` runs Postgres, worker and web (Ubuntu 26.04 base, Python 3.13 via uv, locked deps, models baked in) | Tested | 4 ads (EN/UR/HI, all aspects) rendered inside containers, QA passed. The official `postgres:16` image could not be pulled in the build sandbox, so a local stand-in was used for that one service |
 | Web UI: studio form, recent ads, detail page (player, progress, activity log, scenes, QA, provider calls), variants, providers page | Partly tested | Pages build and return 200; APIs they call are tested. **Not clicked through in a browser** (no browser available in the build environment) |
 
 ## Measured results (2 vCPU, 8 GB RAM, CPU only, no hosted providers)

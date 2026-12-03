@@ -5,7 +5,7 @@ from . import config
 
 
 def connect():
-    return psycopg.connect(config.DATABASE_URL, row_factory=dict_row, autocommit=True)
+    return psycopg.connect(config.DATABASE_URL, row_factory=dict_row, autocommit=True, client_encoding="utf8")
 
 
 def apply_schema(conn):

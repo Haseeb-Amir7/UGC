@@ -17,7 +17,23 @@ Product upload ─► AI script ─► Voiceover ─► Visuals ─► FFmpeg re
 | Worker (AI + media only) | Python 3.11+: OpenCV, rembg, Kokoro-82M (ONNX), FFmpeg |
 | Live status | Server-Sent Events streaming real `job_events` rows |
 
-## Quick start
+## Run it (Windows, Mac or Linux): Docker, CPU only
+
+1. Install **Docker Desktop** (free): https://www.docker.com/products/docker-desktop/ and start it.
+2. In the repo folder run:
+
+```powershell
+docker compose up -d --build
+```
+
+3. Open http://localhost:3000
+
+The first build downloads about 3 GB and takes 10 to 20 minutes. After that it starts in seconds.
+Stop with `docker compose down`. Your ads are kept in a Docker volume.
+Optional free API keys: copy `.env.example` to `.env`, fill keys, then `docker compose up -d` again.
+Needs about 3 GB free RAM. No graphics card is used.
+
+## Manual setup (Linux / Mac, without Docker)
 
 Requirements: Node 20+, Python 3.11+, FFmpeg built with libass, `espeak-ng`, Noto fonts (Noto Sans, Noto Nastaliq Urdu, Noto Sans Devanagari), PostgreSQL.
 

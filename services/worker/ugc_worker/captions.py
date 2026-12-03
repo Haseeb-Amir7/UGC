@@ -98,7 +98,7 @@ ScaledBorderAndShadow: yes
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Caption,{f['bold']},{cap},{white},{white},{dark},&H64000000,-1,0,0,0,100,100,0,0,1,{max(3, int(7 * base))},{max(1, int(3 * base))},5,{margin},{margin},0,1
 Style: Headline,{f['bold']},{head},{white},{white},{dark},&H50000000,-1,0,0,0,100,100,0,0,1,{max(3, int(6 * base))},{max(1, int(4 * base))},5,{margin},{margin},0,1
-Style: Tag,{f['bold']},{tag},{on_accent},{on_accent},{accent},&H00000000,-1,0,0,0,100,100,{1 if lang == 'en' else 0},0,3,{max(6, int(14 * base))},0,5,{margin},{margin},0,1
+Style: Tag,{f['bold']},{tag},{white},{white},{ass_color(pal['dark'])},&H00000000,-1,0,0,0,100,100,{1 if lang == 'en' else 0},0,3,{max(6, int(14 * base))},0,5,{margin},{margin},0,1
 Style: CTA,{f['bold']},{cta},{on_accent},{on_accent},{dark},&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,{margin},{margin},0,1
 
 [Events]
