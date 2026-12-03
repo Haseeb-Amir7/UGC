@@ -5,6 +5,7 @@ import { LANGUAGES, DURATIONS, ASPECTS, PREFERENCES, ANGLES, STATUS_LABELS, STAT
 import { VOICES, DEFAULT_VOICE, DEFAULT_TONE } from "@/lib/shared/voices";
 import { ANGLE_LIST } from "@/lib/shared/angles";
 import { FRAMES } from "@/lib/shared/frames";
+import { POSES, CATEGORIES, BACKDROPS, detectCategory, rankBackdrops, getBackdrop } from "@/lib/shared/studio";
 
 const PREVIEW_TEXT = { en: "Hi! This is how I will sound in your ad.", ur: "السلام علیکم! آپ کے اشتہار میں میری آواز ایسی ہوگی۔", hi: "नमस्ते! आपके विज्ञापन में मेरी आवाज़ ऐसी होगी।" };
 const TONE_OPTIONS = [{ value: "polite", label: "Polite & calm" }, { value: "friendly", label: "Friendly" }, { value: "confident", label: "Confident" }];
@@ -30,14 +31,17 @@ export default function Studio() {
   const [history, setHistory] = useState([]);
   const [status, setStatus] = useState(null);
   const [form, setForm] = useState({ name: "", description: "", cta: "", accessCode: "" });
-  const [opts, setOpts] = useState({ lang: "en", duration: 10, aspect: "9:16", preference: "balanced", angle: "", voiceMode: "ai", voice: DEFAULT_VOICE, tone: DEFAULT_TONE, music: "on" });
+  const [opts, setOpts] = useState({ lang: "en", duration: 10, aspect: "9:16", preference: "balanced", angle: "", voiceMode: "ai", voice: DEFAULT_VOICE, tone: DEFAULT_TONE, music: "on", textStyle: "editorial" });
   const [views, setViews] = useState({});            // angle -> { file, url, ai, model }
   const [viewBusy, setViewBusy] = useState({});      // angle -> true while generating
   const [viewMsg, setViewMsg] = useState("");
   const [preview, setPreview] = useState({ busy: false, msg: "" });
   const previewCache = useRef(new Map());
-  const [frame, setFrame] = useState({ people: "both", placement: "auto", format: "9:16", count: 12, picked: FRAMES.map((f) => f.id) });
-  const [frameImgs, setFrameImgs] = useState([]);   // { id, url, blob, scene, frame, model, mode, format, selected }
+  const [frame, setFrame] = useState({ pack: "studio", people: "both", placement: "auto", format: "9:16", count: 12, picked: FRAMES.map((f) => f.id),
+    poses: POSES.map((p) => p.id), category: "auto", backdrop: "auto" });
+  const [frameImgs, setFrameImgs] = useState([]);   // { id, raw, url, blob, frame, model, mode, format, backdrop, selected }
+  const [overlay, setOverlay] = useState({ on: true, headline: "", brand: "" });
+  const [headlineIdeas, setHeadlineIdeas] = useState({ busy: false, list: [], msg: "" });
   const [resultFilter, setResultFilter] = useState("all");
   const [frameProgress, setFrameProgress] = useState("");
   const [frameBusy, setFrameBusy] = useState(false);
@@ -84,13 +88,50 @@ export default function Studio() {
     }
   }
 
-  const visibleFrames = FRAMES.filter((f) => frame.people === "both" || (frame.people === "model") === f.model);
+  const peopleOk = (m) => frame.people === "both" || (frame.people === "model") === m;
+  const visibleFrames = FRAMES.filter((f) => peopleOk(f.model));
+  const visiblePoses = POSES.filter((p) => peopleOk(p.model));
   const togglePick = (id) => setFrame((x) => ({ ...x, picked: x.picked.includes(id) ? x.picked.filter((y) => y !== id) : [...x.picked, id] }));
+  const togglePose = (id) => setFrame((x) => ({ ...x, poses: x.poses.includes(id) ? x.poses.filter((y) => y !== id) : [...x.poses, id] }));
+  const detected = detectCategory(form.name, form.description);
+  const category = frame.category === "auto" ? detected : frame.category;
+  const brandText = (overlay.brand || form.name).trim();
+
+  // headline and brand line are drawn on top of the raw images, so editing them never costs a new AI image
+  useEffect(() => {
+    if (!frameImgs.length) return;
+    const h = setTimeout(async () => {
+      const { withHeadline } = await import("@/lib/engine/studio");
+      const text = overlay.on ? { brand: brandText, headline: overlay.headline.trim(), lang: opts.lang } : { brand: "", headline: "", lang: opts.lang };
+      const key = JSON.stringify(text);
+      const next = await Promise.all(frameImgs.map(async (im) => {
+        if (im.textKey === key) return im;
+        const blob = text.brand || text.headline ? await withHeadline(im.raw, text) : im.raw;
+        return { ...im, blob, url: URL.createObjectURL(blob), textKey: key };
+      }));
+      setFrameImgs((cur) => cur.map((c) => next.find((n) => n.id === c.id && n.textKey) ? { ...next.find((n) => n.id === c.id), selected: c.selected } : c));
+    }, 350);
+    return () => clearTimeout(h);
+  }, [overlay.on, overlay.headline, brandText, opts.lang, frameImgs.map((x) => x.id + (x.textKey || "")).join()]);
+
+  async function suggestHeadlines() {
+    if (!form.name.trim()) return setHeadlineIdeas({ busy: false, list: [], msg: "Add the product name first." });
+    setHeadlineIdeas({ busy: true, list: [], msg: "" });
+    try {
+      const r = await fetch("/api/script", { method: "POST", headers: { "Content-Type": "application/json", ...(form.accessCode ? { "x-access-code": form.accessCode } : {}) },
+        body: JSON.stringify({ mode: "headline", lang: opts.lang, product: { name: form.name, description: form.description } }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      setHeadlineIdeas({ busy: false, list: j.headlines, msg: j.source === "template" ? "No script AI available: built-in suggestions." : "" });
+      if (!overlay.headline) setOverlay((o) => ({ ...o, headline: j.headlines[0] }));
+    } catch (e) { setHeadlineIdeas({ busy: false, list: [], msg: e.message }); }
+  }
 
   async function makeFrames() {
     setFrameMsg("");
     if (!files.length) return setFrameMsg("Add the product photo first (left panel).");
     if (!form.name.trim()) return setFrameMsg("Add the product name first.");
+    if (frame.pack === "studio") return makeStudio();
     const list = visibleFrames.filter((f) => frame.picked.includes(f.id));
     if (!list.length) return setFrameMsg("Select at least one frame.");
     setFrameBusy(true);
@@ -102,12 +143,45 @@ export default function Studio() {
       try {
         const out = await generateFrameImage({ file: files[0].file, frameId: f.id, mode, format: frame.format, product: form.name.trim(),
           seed: Math.floor(Math.random() * 1e9), accessCode: form.accessCode });
-        setFrameImgs((p) => [...p, { id: crypto.randomUUID(), url: URL.createObjectURL(out.image), blob: out.image, scene: out.scene, frame: f.name,
+        setFrameImgs((p) => [...p, { id: crypto.randomUUID(), raw: out.image, url: URL.createObjectURL(out.image), blob: out.image, scene: out.scene, frame: f.name,
           model: f.model, mode: out.mode, format: frame.format, selected: true }]);
       } catch (e) {
         setFrameMsg((e.code === "quota" ? "Today's free AI image allowance is used up. The images made so far are kept below." :
           e.code === "not_configured" ? "Image frames need CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN on the server." : e.message));
         break;
+      }
+    }
+    setFrameProgress(""); setFrameBusy(false);
+  }
+
+  async function makeStudio() {
+    const list = visiblePoses.filter((p) => frame.poses.includes(p.id));
+    if (!list.length) return setFrameMsg("Select at least one shot.");
+    setFrameBusy(true);
+    const { generateStudioImage, productColors } = await import("@/lib/engine/studio");
+    let backs;
+    if (frame.backdrop !== "auto") backs = [frame.backdrop];
+    else { setFrameProgress("Picking backdrop colors for your product"); backs = rankBackdrops(await productColors(files[0].file)).slice(0, 5); }
+    // AI shots first in the order the user sees them, product-only shots mixed in
+    for (let i = 0; i < frame.count; i++) {
+      const pose = list[i % list.length];
+      const backdrop = backs[(i + Math.floor(i / list.length)) % backs.length];
+      setFrameProgress(`Creating ${i + 1} of ${frame.count}: ${pose.name}`);
+      try {
+        const out = await generateStudioImage({ file: files[0].file, pose: pose.id, poseAi: pose.ai, category, backdrop, format: frame.format,
+          product: form.name.trim(), seed: Math.floor(Math.random() * 1e9), accessCode: form.accessCode });
+        setFrameImgs((p) => [...p, { id: crypto.randomUUID(), raw: out.image, url: URL.createObjectURL(out.image), blob: out.image, frame: pose.name,
+          model: pose.model, mode: out.mode, format: frame.format, backdrop, selected: true }]);
+      } catch (e) {
+        if (e.code === "not_configured" || e.code === "quota") {
+          const rest = list.filter((p) => !p.ai);
+          setFrameMsg(e.code === "quota" ? "Today's free AI image allowance is used up. Product-only shots (Floating hero, Color block, Long shadow) still work: they are made in your browser." :
+            "Hand and model shots need CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN on the server. Product-only shots (Floating hero, Color block, Long shadow) work without them.");
+          if (!rest.length) break;
+          list.splice(0, list.length, ...rest);   // keep going with the browser-made shots
+          i--; continue;
+        }
+        setFrameMsg(e.message); break;
       }
     }
     setFrameProgress(""); setFrameBusy(false);
@@ -165,7 +239,7 @@ export default function Studio() {
         voiceMode: opts.voiceMode, voiceFile, voice: opts.voice, tone: opts.tone, music: opts.music === "on",
         views: Object.entries(views).map(([angle, v]) => ({ angle, file: v.file, ai: v.ai })), accessCode: form.accessCode,
         sceneBackground: sceneBg ? { blob: sceneBg.blob, name: sceneBg.name } : null,
-        gallery: gallery ? gallery.map((g) => g.blob) : null,
+        gallery: gallery ? gallery.map((g) => g.raw || g.blob) : null, textStyle: opts.textStyle,
         aiBackgrounds: Boolean(status?.background?.cloudflare),
       }, (ev) => setEvents((p) => [...p, ev]));
       const id = crypto.randomUUID();
@@ -264,6 +338,8 @@ export default function Studio() {
               <div className="field"><label>Tone</label><Segmented name="Tone" options={TONE_OPTIONS} value={opts.tone} onChange={set("tone")} /></div>
             </>
           )}
+          <div className="field"><label>Text style</label><Segmented name="Text style" options={[{ value: "editorial", label: "Editorial" }, { value: "bold", label: "Bold captions" }]} value={opts.textStyle} onChange={set("textStyle")} />
+            <span className="hint">{opts.textStyle === "editorial" ? "Small brand line, one serif headline, light captions, thin CTA. Premium brand look." : "Big outlined captions and a solid CTA button. Classic UGC look."}</span></div>
           <div className="field"><label>Background music</label><Segmented name="Music" options={[{ value: "on", label: "Soft music" }, { value: "off", label: "Off" }]} value={opts.music} onChange={set("music")} /></div>
           {opts.voiceMode === "upload" && (
             <div className="field"><label>Your voiceover</label>
@@ -289,31 +365,83 @@ export default function Studio() {
         <section>
           <div className="card" data-testid="frames">
             <h2>Photo ads: create an image set</h2>
-            <p className="hint" style={{ marginTop: -8, marginBottom: 12 }}>Uses the product photo and name from the left. Pick frames, create 10 to 12 images, select the ones you like, then turn them into a video ad.</p>
+            <p className="hint" style={{ marginTop: -8, marginBottom: 12 }}>Uses the product photo and name from the left. Create up to 12 images, select the ones you like, then turn them into a video ad.</p>
+            <div className="field"><label>Style</label>
+              <Segmented name="Pack" options={[{ value: "studio", label: "Studio (brand campaign)" }, { value: "classic", label: "Classic scenes" }]} value={frame.pack} onChange={(v) => setFrame((x) => ({ ...x, pack: v }))} />
+              <span className="hint">{frame.pack === "studio" ? "One bold color backdrop, hands or a cropped model holding your product, hard flash light. Works for any product." : "Lifestyle sets: podium, splash, flowers, neon and more."}</span></div>
+            {frame.pack === "studio" && (
+              <div className="row2">
+                <div className="field"><label htmlFor="ptype">Product type</label>
+                  <select id="ptype" className="select" value={frame.category} onChange={(e) => setFrame((x) => ({ ...x, category: e.target.value }))}>
+                    <option value="auto">Auto: {CATEGORIES.find((c) => c.id === detected).label}</option>
+                    {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                  </select>
+                  <span className="hint">Decides how hands hold it and how it is worn or used.</span></div>
+                <div className="field"><label>Backdrop</label>
+                  <div className="swatches">
+                    <button type="button" className={`sw auto ${frame.backdrop === "auto" ? "on" : ""}`} onClick={() => setFrame((x) => ({ ...x, backdrop: "auto" }))} title="Auto: a few colors that suit your product">Auto</button>
+                    {BACKDROPS.map((b) => <button type="button" key={b.id} aria-label={b.name} title={b.name} className={`sw ${frame.backdrop === b.id ? "on" : ""}`} style={{ background: b.hex }} onClick={() => setFrame((x) => ({ ...x, backdrop: b.id }))} />)}
+                  </div>
+                  <span className="hint">{frame.backdrop === "auto" ? "Auto picks colors that make your product stand out and varies them across the set." : `Every image on ${getBackdrop(frame.backdrop).name}.`}</span></div>
+              </div>
+            )}
             <div className="field"><label>People</label>
               <Segmented name="People" options={[{ value: "both", label: "Both" }, { value: "model", label: "With model" }, { value: "none", label: "Without model" }]}
                 value={frame.people} onChange={(v) => setFrame((x) => ({ ...x, people: v }))} /></div>
-            <div className="frames">
-              {visibleFrames.map((f) => {
-                const on = frame.picked.includes(f.id);
-                return (
-                  <button type="button" key={f.id} className={`frame ${on ? "on" : ""}`} aria-pressed={on} onClick={() => togglePick(f.id)} data-testid={`frame-${f.id}`}>
-                    <span className="frame-swatch" style={{ background: f.swatch }}>{on && <span className="check">✓</span>}</span>
-                    <span className="frame-name">{f.name}</span>
-                    <span className="frame-hint">{f.hint}</span>
-                    <span className="frame-tag">{f.model ? "With model" : "Product only"}</span>
-                  </button>
-                );
-              })}
+            {frame.pack === "studio" ? (
+              <div className="frames">
+                {visiblePoses.map((p) => {
+                  const on = frame.poses.includes(p.id);
+                  const bg = getBackdrop(frame.backdrop)?.hex || "#6e1a22";
+                  return (
+                    <button type="button" key={p.id} className={`frame ${on ? "on" : ""}`} aria-pressed={on} onClick={() => togglePose(p.id)} data-testid={`pose-${p.id}`}>
+                      <span className="frame-swatch" style={{ background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,.22), transparent 60%), ${bg}` }}>{on && <span className="check">✓</span>}</span>
+                      <span className="frame-name">{p.name}</span>
+                      <span className="frame-hint">{p.hint}</span>
+                      <span className="frame-tag">{p.model ? "With model" : "Product only"}{p.ai ? "" : " · No AI"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <>
+                <div className="frames">
+                  {visibleFrames.map((f) => {
+                    const on = frame.picked.includes(f.id);
+                    return (
+                      <button type="button" key={f.id} className={`frame ${on ? "on" : ""}`} aria-pressed={on} onClick={() => togglePick(f.id)} data-testid={`frame-${f.id}`}>
+                        <span className="frame-swatch" style={{ background: f.swatch }}>{on && <span className="check">✓</span>}</span>
+                        <span className="frame-name">{f.name}</span>
+                        <span className="frame-hint">{f.hint}</span>
+                        <span className="frame-tag">{f.model ? "With model" : "Product only"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="field" style={{ marginTop: 14 }}><label>Product placement</label>
+                  <Segmented name="Placement" options={[{ value: "auto", label: "Auto" }, { value: "exact", label: "Exact" }, { value: "blend", label: "AI blend" }]} value={frame.placement} onChange={(v) => setFrame((x) => ({ ...x, placement: v }))} />
+                  <span className="hint">{frame.placement === "auto" ? "Exact product for product-only frames, AI blend where a model holds it." : frame.placement === "exact" ? "Your real photo is placed into every scene: label stays 100% correct." : "AI redraws the product in every scene: most natural, label text can change."}</span></div>
+              </>
+            )}
+            <div className="field" style={{ marginTop: 14 }}><label>Text on images</label>
+              <Segmented name="Overlay" options={[{ value: "on", label: "Brand + headline" }, { value: "off", label: "No text" }]} value={overlay.on ? "on" : "off"} onChange={(v) => setOverlay((o) => ({ ...o, on: v === "on" }))} />
+              {overlay.on && (
+                <>
+                  <div className="row2" style={{ marginTop: 8 }}>
+                    <input className="input" data-testid="headline" maxLength={40} placeholder="Headline, e.g. Back in stock" value={overlay.headline} onChange={(e) => setOverlay((o) => ({ ...o, headline: e.target.value }))} />
+                    <input className="input" maxLength={30} placeholder={`Brand line (default: ${form.name || "product name"})`} value={overlay.brand} onChange={(e) => setOverlay((o) => ({ ...o, brand: e.target.value }))} />
+                  </div>
+                  <div className="voice-row" style={{ marginTop: 6 }}>
+                    <button type="button" className="mini" data-testid="suggest" disabled={headlineIdeas.busy} onClick={suggestHeadlines}>{headlineIdeas.busy ? "Thinking…" : "Suggest headlines"}</button>
+                    {headlineIdeas.list.map((h) => <button type="button" key={h} className="mini" onClick={() => setOverlay((o) => ({ ...o, headline: h }))}>{h}</button>)}
+                  </div>
+                  <span className="hint">{headlineIdeas.msg || "Text is added on top, so you can change it any time without making new images. The video uses the clean images."}</span>
+                </>
+              )}
             </div>
-            <div className="row2" style={{ marginTop: 14 }}>
-              <div className="field"><label>Product placement</label>
-                <Segmented name="Placement" options={[{ value: "auto", label: "Auto" }, { value: "exact", label: "Exact" }, { value: "blend", label: "AI blend" }]} value={frame.placement} onChange={(v) => setFrame((x) => ({ ...x, placement: v }))} />
-                <span className="hint">{frame.placement === "auto" ? "Exact product for product-only frames, AI blend where a model holds it." : frame.placement === "exact" ? "Your real photo is placed into every scene: label stays 100% correct." : "AI redraws the product in every scene: most natural, label text can change."}</span></div>
-              <div className="field"><label>Size</label>
-                <Segmented name="Frame size" options={[{ value: "9:16", label: "9:16" }, { value: "4:5", label: "4:5" }, { value: "1:1", label: "1:1" }]} value={frame.format} onChange={(v) => setFrame((x) => ({ ...x, format: v }))} />
-                <span className="hint">Use the same size as the video format for no cropping.</span></div>
-            </div>
+            <div className="field"><label>Size</label>
+              <Segmented name="Frame size" options={[{ value: "9:16", label: "9:16" }, { value: "4:5", label: "4:5" }, { value: "1:1", label: "1:1" }]} value={frame.format} onChange={(v) => setFrame((x) => ({ ...x, format: v }))} />
+              <span className="hint">Use the same size as the video format for no cropping.</span></div>
             <div className="field"><label>How many images</label>
               <Segmented name="Variations" options={[{ value: 4, label: "4" }, { value: 8, label: "8" }, { value: 10, label: "10" }, { value: 12, label: "12" }]} value={frame.count} onChange={(v) => setFrame((x) => ({ ...x, count: v }))} /></div>
             <button type="button" className="btn btn-primary" onClick={makeFrames} disabled={frameBusy}>{frameBusy ? frameProgress || "Creating images…" : `Create ${frame.count} images`}</button>
@@ -334,7 +462,7 @@ export default function Studio() {
                     <div key={im.id} className={`frame-result ${im.selected ? "sel" : ""}`} data-testid="frame-result" onClick={() => toggleImg(im.id)}>
                       <img src={im.url} alt="" style={{ aspectRatio: im.format.replace(":", "/") }} />
                       <span className="pick">{im.selected ? "✓" : ""}</span>
-                      <div className="chips"><span className="chip">{im.frame}</span><span className="chip">{im.model ? "With model" : "Product only"}</span><span className="chip">{im.mode === "exact" ? "Exact" : "AI blend"}</span></div>
+                      <div className="chips"><span className="chip">{im.frame}</span><span className="chip">{im.model ? "With model" : "Product only"}</span><span className="chip">{im.mode === "exact" ? "Exact product" : "AI"}</span>{im.backdrop && <span className="chip" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><i style={{ width: 9, height: 9, borderRadius: 3, background: getBackdrop(im.backdrop).hex, display: "inline-block" }} />{im.backdrop}</span>}</div>
                     </div>
                   ))}
                 </div>

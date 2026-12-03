@@ -34,14 +34,28 @@ for (const c of cases) {
   for (const [a, f] of Object.entries(c.photoViews || {})) { const inp = await page.$(`[data-testid="angle-${a}"] input[type=file]`); await inp.uploadFile(path.join(FIX, f)); }
   if (c.set) {
     // bulk photo set -> select -> video
+    if (c.set.pack === "classic") await click("Pack", "Classic");
+    if (c.set.category) await page.select("#ptype", c.set.category);
+    if (c.set.backdrop) await page.click(`.swatches [aria-label="${c.set.backdrop}"]`);
+    if (c.set.noText) await click("Overlay", "No text");
+    if (c.set.headline) await page.type('[data-testid="headline"]', c.set.headline);
     if (c.set.people) await click("People", c.set.people);
     await click("Frame size", c.set.size || "9:16");
     await click("Variations", String(c.set.count));
     await click("Language", c.lang); await click("Duration", c.dur); await click("Format", c.fmt); await click("Voice", c.voice);
+    if (c.textStyle) await click("Text style", c.textStyle);
+    if (c.set.suggest) {
+      await page.click('[data-testid="suggest"]');
+      await page.waitForFunction(() => document.querySelector('[data-testid="headline"]').value, { timeout: 30000 });
+      console.log(`[${c.id}] suggested headline: ${await page.$eval('[data-testid="headline"]', (e) => e.value)}`);
+    }
     await page.evaluate(() => [...document.querySelectorAll('[data-testid="frames"] button.btn-primary')][0].click());
     await page.waitForFunction((n) => document.querySelectorAll('[data-testid="frame-result"]').length >= n || document.querySelector('[data-testid="frames"] .error-box'), { timeout: 300000 }, c.set.count);
     const n = await page.evaluate(() => document.querySelectorAll('[data-testid="frame-result"]').length);
     console.log(`[${c.id}] ${n} images in the set`);
+    const msg = await page.evaluate(() => document.querySelector('[data-testid="frames"] .error-box')?.textContent);
+    if (msg) console.log(`[${c.id}] message: ${msg}`);
+    await new Promise((r) => setTimeout(r, 2500));   // headline overlay is applied after a short debounce
     const imgs = await page.evaluate(async () => Promise.all([...document.querySelectorAll('[data-testid="frame-result"] img')].map(async (im) => {
       const b = new Uint8Array(await (await fetch(im.src)).arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); })));
     imgs.forEach((b64, i) => fs.writeFileSync(path.join(OUT, `${c.id}_img${i + 1}.png`), Buffer.from(b64, "base64")));
@@ -59,7 +73,7 @@ for (const c of cases) {
     else {
       fs.writeFileSync(path.join(OUT, `${c.id}.mp4`), Buffer.from(res.b64, "base64"));
       if (c.screenshot) await page.screenshot({ path: path.join(OUT, `${c.id}_ui.png`), fullPage: true });
-      console.log(`${res.qa.passed ? "PASS" : "QA-FAIL"} ${c.id} (${((Date.now() - t0) / 1000).toFixed(1)}s) gallery=${res.meta.gallery}`);
+      console.log(`${res.qa.passed ? "PASS" : "QA-FAIL"} ${c.id} (${((Date.now() - t0) / 1000).toFixed(1)}s) gallery=${res.meta.gallery} depth=${res.meta.depth_layers} style=${res.meta.text_style}`);
       for (const ch of res.qa.checks) console.log(`  ${ch.ok ? "ok " : "BAD"} ${ch.check}: ${typeof ch.detail === "string" ? ch.detail : JSON.stringify(ch.detail)}`);
       console.log(res.log.filter((l) => !l.startsWith("Rendered")).join("\n"));
       results.push({ id: c.id, ok: res.qa.passed });

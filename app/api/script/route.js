@@ -1,5 +1,6 @@
 import { checkAccess } from "@/lib/server/env";
 import { completeJson } from "@/lib/server/llm";
+import { HEADLINES } from "@/lib/shared/studio";
 import { SYSTEM, LANG_NAMES, STRUCTURES, llmPrompt, validatePlan, normalizePlan, templateDirections, checkScript, wordCount } from "@/lib/shared/copy";
 
 export const runtime = "nodejs";
@@ -7,6 +8,7 @@ export const maxDuration = 60;
 
 // POST { mode: "write", product, lang, duration, angle, cta }  -> { plan, source, attempts }
 // POST { mode: "shorten", scenes, lang, maxWords }               -> { scenes | null, source, attempts }
+// POST { mode: "headline", product, lang }                       -> { headlines: [3], source, attempts }
 export async function POST(req) {
   const denied = checkAccess(req);
   if (denied) return denied;
@@ -14,6 +16,24 @@ export async function POST(req) {
   if (!b) return Response.json({ error: "bad JSON" }, { status: 400 });
   const lang = ["en", "ur", "hi"].includes(b.lang) ? b.lang : null;
   if (!lang) return Response.json({ error: "lang must be en, ur or hi" }, { status: 400 });
+
+  if (b.mode === "headline") {
+    const name = String(b.product?.name || "").slice(0, 80).trim();
+    const desc = String(b.product?.description || "").slice(0, 600);
+    const messages = [{ role: "system", content: SYSTEM }, { role: "user", content:
+      `Write 3 different short editorial headlines in ${LANG_NAMES[lang]} for a premium studio ad of this product. ` +
+      `Product: "${name}". ${desc ? `About it: ${desc}. ` : ""}Each headline is 2 to 4 words, like a fashion campaign title ` +
+      `("Back in stock", "Built for the city", "Quietly iconic"). No emojis, no hashtags, no quotes, no product name, no price. ` +
+      `Return {"headlines": ["", "", ""]}.` }];
+    const validate = (d) => {
+      if (!Array.isArray(d.headlines) || d.headlines.length < 3) throw new Error("need 3");
+      d.headlines.forEach((h) => { if (typeof h !== "string" || !h.trim() || wordCount(h) > 6) throw new Error("bad headline"); checkScript(h, lang); });
+    };
+    const { data, provider, attempts } = await completeJson(messages, validate, { task: "fast", temperature: 0.9, maxTokens: 200 });
+    if (data) return Response.json({ headlines: data.headlines.slice(0, 3).map((h) => h.trim().replace(/^["'“]|["'”.]$/g, "")), source: `llm:${provider}`, attempts });
+    const pool = HEADLINES[lang]; const o = name.length % pool.length;
+    return Response.json({ headlines: [0, 1, 2].map((i) => pool[(o + i) % pool.length]), source: "template", attempts });
+  }
 
   if (b.mode === "shorten") {
     const scenes = Array.isArray(b.scenes) ? b.scenes : [];

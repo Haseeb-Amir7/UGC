@@ -1,5 +1,6 @@
 import { env, checkAccess } from "@/lib/server/env";
 import { getFrame, framePrompt, FRAME_SIZES } from "@/lib/shared/frames";
+import { getPose, getCategory, getBackdrop, studioPrompt } from "@/lib/shared/studio";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -7,18 +8,28 @@ export const maxDuration = 60;
 const MODEL = process.env.CLOUDFLARE_SCENE_MODEL || "@cf/black-forest-labs/flux-2-klein-4b";
 
 // POST multipart { frame, mode: exact|blend, format, product, seed, image (<=512px, blend only) } -> image/png
+// POST multipart { pack: "studio", pose, category, backdrop, format, product, seed, image }   -> image/png
 export async function POST(req) {
   const denied = checkAccess(req);
   if (denied) return denied;
   if (!env.CLOUDFLARE_ACCOUNT_ID || !env.CLOUDFLARE_API_TOKEN) return Response.json({ error: "not configured", code: "not_configured" }, { status: 501 });
   const form = await req.formData().catch(() => null);
-  const frame = getFrame(String(form?.get("frame") || ""));
-  const mode = form?.get("mode") === "blend" ? "blend" : "exact";
   const size = FRAME_SIZES[String(form?.get("format") || "4:5")];
-  if (!frame || !size) return Response.json({ error: "unknown frame or format" }, { status: 400 });
-  const product = String(form.get("product") || "").slice(0, 80);
+  const product = String(form?.get("product") || "").slice(0, 80);
+  let prompt, mode;
+  if (form?.get("pack") === "studio") {
+    const pose = getPose(String(form.get("pose") || ""));
+    const bd = getBackdrop(String(form.get("backdrop") || ""));
+    if (!pose?.ai || !bd || !size) return Response.json({ error: "unknown pose, backdrop or format" }, { status: 400 });
+    prompt = studioPrompt(pose.id, getCategory(String(form.get("category") || "")).id, bd.id, product); mode = "blend";
+  } else {
+    const frame = getFrame(String(form?.get("frame") || ""));
+    mode = form?.get("mode") === "blend" ? "blend" : "exact";
+    if (!frame || !size) return Response.json({ error: "unknown frame or format" }, { status: 400 });
+    prompt = framePrompt(frame, mode, product);
+  }
   const fd = new FormData();
-  fd.set("prompt", framePrompt(frame, mode, product));
+  fd.set("prompt", prompt);
   fd.set("width", String(size[0]));
   fd.set("height", String(size[1]));
   fd.set("seed", String(Number(form.get("seed")) || 1));

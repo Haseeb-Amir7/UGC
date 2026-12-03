@@ -42,6 +42,14 @@ through small Vercel API routes that keep the keys secret. The Python worker rem
 | Exact product mode: AI scene without product + real product composited with scene-tinted shadow; AI blend mode: product sent as reference | Tested with mock |
 | Photo set: 14 frames (8 with model, 6 product only), filter With model / Without model, create 4 / 8 / 10 / 12 images in one go, select or deselect each, download selected | Tested with mock (12 images) |
 | Video ad from selected photos: images spread across the script scenes with push-in / pull-out camera moves and zoom dissolves, captions, voice, CTA placed low | Tested (EN 12 images, UR product-only 8, HI with-model 10) |
+| Studio pack (default): 10 shots (6 with hands or cropped model via FLUX.2 klein reference edit, 3 product-only drawn in the browser with the exact product, 1 detail macro), seamless color backdrops | Tested with mock AI; browser shots tested for real |
+| Product type auto-detect (shoes, beauty/bottles, clothing, bags, accessories, gadgets, food, other) with manual override; decides how the product is held or used | Tested (detector unit check + UI) |
+| Backdrop auto-pick from product colors (varied across the set) or one fixed color | Tested |
+| Brand line + serif headline on images, AI headline suggestions (template fallback), editable without regenerating | Tested EN/UR/HI |
+| Editorial text style for videos (brand line, serif headline, light captions, outline CTA); Bold captions kept as option | Tested |
+| 2.5D depth motion (subject separated with silueta, moves faster than background) and hard cuts with punch-in | Tested (depth layers on all test images) |
+| Hand/model studio shots without Cloudflare keys: message shown, set continues with browser-made shots | Tested |
+| No-voice mode compresses caption timing instead of failing when the script is long | Tested |
 | AI video clips | **Not included**: no free, ongoing video-generation API exists (only one-time trial credits) |
 
 ## Measured (headless Chromium, 2 vCPU, software encoding)
@@ -64,3 +72,10 @@ through small Vercel API routes that keep the keys secret. The Python worker rem
 6. AI angles are guesses for sides the model cannot see, especially the back and the bottom. Real photos of each side are always more accurate.
 8. Frame image quality depends on FLUX.2 klein 4B (a small, fast model). People and hands may need a few variations to look right. In AI blend mode label text can change; use Exact product when the label matters.
 7. The product "turn" is made from still angles (turntable flip), not a true 3D spin.
+
+
+## Not yet verified with real providers (Studio pack)
+- Hand, model and detail shots depend on FLUX.2 klein 4B on Cloudflare. Hands, fingers and small label text may come out wrong on some images; that is why every image can be deselected.
+- Real hand motion (a hand entering the frame) would need an image-to-video model. No reliable free API found, so videos use depth motion on still images.
+
+Fonts added: Playfair Display, Inter, Noto Serif Devanagari (all SIL OFL 1.1, from @fontsource).

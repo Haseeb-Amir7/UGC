@@ -57,6 +57,17 @@ http.createServer((req, res) => {
       if (!prompt.startsWith("Show the exact same product")) {
         // creative frame scene: gradient set + a stand-in "model" block; blend mode puts the reference product in
         const w = Number(form.get("width")), h = Number(form.get("height"));
+        if (prompt.startsWith("Premium studio")) {
+          // studio pose: solid backdrop in the requested color, a "hand" from the right, the reference product
+          const COLORS = { oxblood: "6e1a22", crimson: "a51f2d", orange: "b4521e", charcoal: "232325", grey: "c8d0d6", beige: "d8c4a6", chocolate: "3e2a22", sage: "94a38e", forest: "24402f", cobalt: "2442a0", butter: "e8cf74", blush: "e0b2b6" };
+          const col = Object.entries(COLORS).find(([k]) => prompt.includes(k))?.[1] || "777777";
+          fs.writeFileSync("/tmp/mock_ref.png", Buffer.from(await form.get("input_image_0").arrayBuffer()));
+          const pw = Math.round(w * 0.5);
+          execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=0x${col}:s=${w}x${h}`, "-i", "/tmp/mock_ref.png", "-filter_complex",
+            `[0:v]drawbox=x=${Math.round(w * 0.62)}:y=${Math.round(h * 0.5)}:w=${Math.round(w * 0.38)}:h=${Math.round(h * 0.09)}:color=0xc69c7c:t=fill[bg];[1:v]scale=${pw}:-1[p];[bg][p]overlay=(W-w)/2:(H-h)/2`, "-frames:v", "1", "/tmp/mock_scene.png"]);
+          console.log("STUDIO", w, h, col, prompt.slice(37, 90));
+          return json(res, 200, { result: { image: fs.readFileSync("/tmp/mock_scene.png").toString("base64") }, success: true });
+        }
         const hash = [...prompt].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
         const c0 = (hash & 0xffffff).toString(16).padStart(6, "0"), c1 = ((hash >>> 5) & 0xffffff).toString(16).padStart(6, "0");
         const args = ["-v", "error", "-y", "-f", "lavfi", "-i", `gradients=s=${w}x${h}:c0=0x${c0}:c1=0x${c1}:seed=${hash % 100}`];
@@ -87,7 +98,10 @@ http.createServer((req, res) => {
     if (req.url.startsWith("/openrouter/")) {
       const prompt = body.messages.at(-1).content;
       let content;
-      if (prompt.startsWith("Shorten")) {
+      if (prompt.startsWith("Write 3 different short editorial headlines")) {
+        const lang = prompt.includes("Urdu") ? "ur" : prompt.includes("Hindi") ? "hi" : "en";
+        content = JSON.stringify({ headlines: { en: ["Back in stock", "Built for the city", "Quietly iconic"], ur: ["واپس آ گیا", "شہر کے لیے", "سادہ مگر خاص"], hi: ["फिर से आ गया", "शहर के लिए", "सादा पर ख़ास"] }[lang] });
+      } else if (prompt.startsWith("Shorten")) {
         const arr = JSON.parse(prompt.slice(prompt.lastIndexOf("\n") + 1));
         content = JSON.stringify({ scenes: arr.map((s) => ({ ...s, voice: s.voice.split(" ").slice(0, 4).join(" ") })) });
       } else {
