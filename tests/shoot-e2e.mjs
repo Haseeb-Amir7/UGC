@@ -33,6 +33,7 @@ for (const c of cases) {
     if (c.count) await sel("Count", c.count);
     if (c.engine) await sel("Engine", c.engine);
     if (c.cast) await page.click(`[data-testid="cast-${c.cast}"]`);
+    if (c.scene) await sel("Scene", c.scene);
     await page.waitForFunction(() => !document.querySelector('[data-testid="run"]').disabled);
     await page.click('[data-testid="run"]');
     await page.waitForFunction(() => document.querySelector('[data-testid="profile"] .facts'), { timeout: 60000 });
@@ -61,6 +62,11 @@ for (const c of cases) {
       const list = (await import("node:child_process")).execFileSync("unzip", ["-l", path.join(dl, z)]).toString();
       console.log(`[${c.id}] zip ${z}: ${list.trim().split("\n").slice(-1)[0].trim()}`);
     }
+    if (c.expectCast) {
+      const has = await page.$('[data-testid="castref"] img');
+      console.log(`[${c.id}] model reference shown: ${Boolean(has)}`);
+      if (!has) throw new Error("no model reference image");
+    }
     if (c.regenerate) {
       const before = await page.$eval('[data-testid="shot"] img', (e) => e.src);
       await page.evaluate(() => [...document.querySelectorAll('[data-testid="shot"]')][1].querySelectorAll(".tile-bar button")[1].click());
@@ -87,6 +93,10 @@ for (const c of cases) {
       await page.waitForFunction(() => document.querySelectorAll('[data-testid="frames"] .frame-result').length > 0, { timeout: 20000 });
       const n = await page.$$eval('[data-testid="frames"] .frame-result', (e) => e.length);
       console.log(`[${c.id}] handed ${n} photos to the video studio (url ${page.url()})`);
+      await page.click('[data-testid="handoff-make"]');
+      await page.waitForSelector('[data-testid="result"] video', { timeout: 400000 });
+      const dl = await page.$eval('[data-testid="result"] a[download]', (a) => a.getAttribute("download"));
+      console.log(`[${c.id}] video made from the photoshoot, download link: ${dl}`);
     }
     console.log(`PASS ${c.id} (${((Date.now() - t0) / 1000).toFixed(1)}s) ${shots.length} images`);
   } catch (e) {

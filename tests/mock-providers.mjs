@@ -54,6 +54,15 @@ http.createServer((req, res) => {
       // Cloudflare FLUX.2 views: make a plausible "other angle" from the input image
       const form = await new Request("http://x", { method: "POST", headers: { "content-type": req.headers["content-type"] }, body: buf }).formData();
       const prompt = String(form.get("prompt"));
+      if (prompt.startsWith("Full-length casting photograph")) {
+        const w = Number(form.get("width")), h = Number(form.get("height"));
+        execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=0xd0d0d0:s=${w}x${h}`, "-vf",
+          `drawbox=x=${Math.round(w * 0.4)}:y=${Math.round(h * 0.12)}:w=${Math.round(w * 0.2)}:h=${Math.round(h * 0.16)}:color=0x8d5a3b:t=fill,drawbox=x=${Math.round(w * 0.33)}:y=${Math.round(h * 0.3)}:w=${Math.round(w * 0.34)}:h=${Math.round(h * 0.62)}:color=0x5a6b7a:t=fill`, "-frames:v", "1", "/tmp/mock_cast.png"]);
+        globalThis.castCount = (globalThis.castCount || 0) + 1;
+        console.log("CAST", globalThis.castCount, w, h, "refs=" + [0, 1, 2, 3].filter((i) => form.get(`input_image_${i}`)).length);
+        return json(res, 200, { result: { image: fs.readFileSync("/tmp/mock_cast.png").toString("base64") }, success: true });
+      }
+      if (/Image \d is the (model|location) reference/.test(prompt)) console.log("REFS", [0, 1, 2, 3].filter((i) => form.get(`input_image_${i}`)).length, (prompt.match(/Image \d is the (model|location) reference/g) || []).join(" + "));
       if (!prompt.startsWith("Show the exact same product")) {
         // creative frame scene: gradient set + a stand-in "model" block; blend mode puts the reference product in
         const w = Number(form.get("width")), h = Number(form.get("height"));

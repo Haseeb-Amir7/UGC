@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ASPECTS, CATEGORIES, STUDIO, ANGLES, UGC, MODEL_OPTIONS, CAST, KID_BLOCKED, ETHNICITY, getCategory, direct, planShots, shotTitle, buildPrompt, fallbackProfile } from "@/lib/shared/shoot";
+import { ASPECTS, CATEGORIES, STUDIO, ANGLES, UGC, MODEL_OPTIONS, CAST, KID_BLOCKED, ETHNICITY, getCategory, direct, planShots, shotTitle, buildPrompt, fallbackProfile, baseScene } from "@/lib/shared/shoot";
 import { BACKDROPS, getBackdrop } from "@/lib/shared/studio";
 
 const GROUPS = [
@@ -11,8 +11,8 @@ const GROUPS = [
   { id: "ugc", label: "UGC", hint: "Phone-shot, natural social content." },
 ];
 const ENGINES = [
-  { value: "best", label: "Best free", hint: "Qwen Edit, then FLUX klein 9B, then 4B as each free quota runs out" },
-  { value: "fast", label: "Most images", hint: "FLUX klein 4B first, about 65 to 70 images a day" },
+  { value: "fast", label: "Standard", hint: "FLUX klein 4B first: about 65 to 70 free images a day" },
+  { value: "best", label: "High quality", hint: "Qwen Edit (Hugging Face, a few a day), then FLUX klein 9B (about 6 a day), then 4B. Uses the daily allowance about 10 times faster" },
   { value: "puter", label: "Nano Banana", hint: "Google's model through your own free Puter account" },
 ];
 const COUNTS = [4, 6, 8, 12, 16];
@@ -52,7 +52,10 @@ export default function Photoshoot() {
   const [cast, setCast] = useState({ cast: "girl", age: "18-24", ethnicity: "any", look: "minimal", light: "daylight" });
   const castTouched = useRef(false);
   const [backdrop, setBackdrop] = useState("auto");
-  const [opts, setOpts] = useState({ aspect: "4:5", count: 8, engine: "best", studioMode: "exact", qa: true, retry: true });
+  const [opts, setOpts] = useState({ aspect: "4:5", count: 8, engine: "fast", studioMode: "exact", qa: true, retry: true, keepModel: true, oneSet: false });
+  const [castRef, setCastRef] = useState(null);   // { sig, blob, url, own } the model's face and body for every people shot
+  const [castBusy, setCastBusy] = useState(false);
+  const ownRef = useRef(null);
   const [status, setStatus] = useState(null);
   const [runs, setRuns] = useState([]);       // { id, title, meta, items: [...] }
   const [busy, setBusy] = useState(false);
@@ -131,10 +134,44 @@ export default function Photoshoot() {
     if (id !== "none") setOn((o) => ({ ...o, model: true }));
   };
 
+  // AI images made today in this browser, per engine (the free allowances reset daily at 00:00 UTC)
+  const [usage, setUsage] = useState({});
+  const today = () => new Date().toISOString().slice(0, 10);
+  useEffect(() => { try { const u = JSON.parse(localStorage.getItem("ugc-usage") || "{}"); setUsage(u.day === today() ? u : { day: today() }); } catch {} }, []);
+  function bumpUsage(engine) {
+    setUsage((u) => { const n = { ...(u.day === today() ? u : { day: today() }) }; n[engine] = (n[engine] || 0) + 1; try { localStorage.setItem("ugc-usage", JSON.stringify(n)); } catch {} return n; });
+  }
+  const castSig = JSON.stringify({ c: cast.cast, a: cast.age, e: cast.ethnicity, l: cast.look, li: cast.light });
+  const isPerson = (c) => !["none", "hands"].includes(c);
+  const PERSON_UGC = ["mirror_selfie", "influencer", "everyday", "premium_casual", "vanity"];
+  const peopleShot = (shot, c) => isPerson(c) && (shot.group === "model" || shot.group === "custom" || shot.group === "set" || (shot.group === "ugc" && PERSON_UGC.includes(shot.style)));
+
+  async function ensureCast(force = false) {
+    if (!force && castRef && (castRef.own || castRef.sig === castSig)) return castRef;
+    setCastBusy(true);
+    try {
+      const eng = await import("@/lib/engine/shoot");
+      const out = await eng.makeCast(cast, { engine: opts.engine === "puter" ? "puter" : opts.engine === "fast" ? "fast" : "best", accessCode });
+      const ref = { sig: castSig, blob: out.blob, url: URL.createObjectURL(out.blob), own: false, small: await eng.refCopy(out.blob) };
+      setCastRef(ref); return ref;
+    } finally { setCastBusy(false); }
+  }
+  async function useOwnModel(list) {
+    const f = list?.[0]; if (!f) return;
+    const bad = await validImage(f); if (bad) return setError(bad);
+    const eng = await import("@/lib/engine/shoot");
+    setCastRef({ sig: "own", blob: f, url: URL.createObjectURL(f), own: true, small: await eng.refCopy(f) });
+  }
+
   async function runShot(shot, ctxExtra, runId, replaceId) {
     const eng = await import("@/lib/engine/shoot");
-    const refs = await eng.referenceBlobs(file.file, extras.map((e) => e.file));
-    const ctx = { file: file.file, profile: ctxExtra.profile, aspect: opts.aspect, engine: opts.engine, refs, modelOpts: cast, accessCode, promptOverride: ctxExtra.promptOverride };
+    const base = await eng.referenceBlobs(file.file, extras.map((e) => e.file));
+    // reference order: product, model, location, then extra product angles (engines take up to 4)
+    const refs = [base[0]], roles = ["product"];
+    if (ctxExtra.castRef && peopleShot(shot, ctxExtra.cast || cast.cast)) { refs.push(ctxExtra.castRef.small); roles.push("model"); }
+    if (ctxExtra.setRef) { refs.push(ctxExtra.setRef); roles.push("set"); }
+    for (const b of base.slice(1)) if (refs.length < 4) { refs.push(b); roles.push("angle"); }
+    const ctx = { file: file.file, profile: ctxExtra.profile, aspect: opts.aspect, engine: opts.engine, refs, refRoles: roles, modelOpts: cast, accessCode, promptOverride: ctxExtra.promptOverride };
     let out = await eng.makeShot(shot, ctx);
     let qa = null;
     if (out.engine !== "browser" && opts.qa) {
@@ -148,9 +185,11 @@ export default function Photoshoot() {
         } catch { /* keep first */ }
       }
     }
-    const item = { id: replaceId || crypto.randomUUID(), shot, title: shotTitle(shot, ctxExtra.profile), blob: out.blob, url: URL.createObjectURL(out.blob), engine: out.engine, model: out.model,
+    if (out.engine && out.engine !== "browser") bumpUsage(out.engine);
+    const item = { id: replaceId || crypto.randomUUID(), shot, ctxRefs: { castRef: ctxExtra.castRef, setRef: ctxExtra.setRef, cast: ctxExtra.cast }, title: shotTitle(shot, ctxExtra.profile), blob: out.blob, url: URL.createObjectURL(out.blob), engine: out.engine, model: out.model,
       prompt: out.prompt, qa, aspect: opts.aspect, selected: true, interpretation: shot.interpretation };
     setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: replaceId ? r.items.map((x) => (x.id === replaceId ? item : x)) : [...r.items, item] })));
+    return item;
   }
 
   async function run() {
@@ -160,18 +199,26 @@ export default function Photoshoot() {
     if (!p || analysis.status !== "done") { setProgress({ text: "Analysing your product", done: 0, total: 0 }); ({ p, d } = await analyze()); }
     const sel2 = p === profile ? selection : Object.fromEntries(Object.entries({ studio: d.studio, angles: d.angles, lifestyle: d.lifestyle, model: d.model, ugc: d.ugc }).map(([g, v]) => [g, on[g] ? v : []]));
     const castNow = p === profile || castTouched.current ? (cast.cast === "kid" && KID_BLOCKED.includes(p.category) ? "woman" : cast.cast) : d.modelOpts.cast;
-    const shots = planShots(sel2, opts.count, { studioMode: opts.studioMode, backdrops: backdrop === "auto" ? d.backdrops : [backdrop], order: d.order, customText: prompt, cast: castNow });
+    const shots = planShots(sel2, opts.count, { studioMode: opts.studioMode, backdrops: backdrop === "auto" ? d.backdrops : [backdrop], order: d.order, customText: prompt, cast: castNow,
+      oneSet: opts.oneSet, setScene: baseScene(p, castNow) });
     if (!shots.length) { setError("Turn on at least one shoot style in Run settings."); setBusy(false); return; }
     const runId = crypto.randomUUID();
-    const castLabel = castNow === "none" ? "no model" : CAST.find((c) => c.id === castNow)?.label.toLowerCase();
+    const castLabel = (castNow === "none" ? "no model" : CAST.find((c) => c.id === castNow)?.label.toLowerCase()) + (opts.oneSet ? " · one set" : "");
     setRuns((rs) => [...rs, { id: runId, title: prompt.trim() || "AI-directed photoshoot", meta: `${shots.length} images · ${opts.aspect} · ${castLabel} · ${ENGINES.find((e) => e.value === opts.engine).label}`, items: [], at: Date.now() }]);
-    let quotaHit = false;
+    let quotaHit = false, cref = null, setRef = null;
+    if (opts.keepModel && shots.some((sh) => peopleShot(sh, castNow))) {
+      setProgress({ text: castRef?.own || castRef?.sig === castSig ? "Using your model" : "Casting your model (same face and body in every shot)", done: 0, total: shots.length });
+      try { cref = await ensureCast(); } catch (e) { setError(`Could not create the model reference, people shots will vary: ${e.message}`); }
+    }
     for (let i = 0; i < shots.length; i++) {
       if (stop.current) break;
       const shot = { ...shots[i], seed: Math.floor(Math.random() * 1e9) };
       if (quotaHit && !shot.exact) continue;
       setProgress({ text: `${shotTitle(shot, p)}${shot.exact ? " · exact product" : ""}`, done: i, total: shots.length });
-      try { await runShot(shot, { profile: p }, runId); }
+      try {
+        const it = await runShot(shot, { profile: p, castRef: cref, setRef, cast: castNow }, runId);
+        if (opts.oneSet && !setRef && it?.blob && it.engine !== "browser") { const eng = await import("@/lib/engine/shoot"); setRef = await eng.refCopy(it.blob); }
+      }
       catch (e) {
         if (e.code === "quota" || e.code === "not_configured") {
           quotaHit = true;
@@ -185,7 +232,7 @@ export default function Photoshoot() {
 
   async function regenerate(runId, item, promptOverride) {
     setBusy(true); setProgress({ text: `Regenerating ${item.title}`, done: 0, total: 1 });
-    try { await runShot({ ...item.shot, seed: Math.floor(Math.random() * 1e9), variation: (item.shot.variation || 0) + 1, exact: promptOverride ? false : item.shot.exact }, { profile, promptOverride }, runId, item.id); }
+    try { await runShot({ ...item.shot, seed: Math.floor(Math.random() * 1e9), variation: (item.shot.variation || 0) + 1, exact: promptOverride ? false : item.shot.exact }, { profile, promptOverride, ...(item.ctxRefs || {}) }, runId, item.id); }
     catch (e) { setError(e.message); }
     setProgress({ text: "", done: 0, total: 0 }); setBusy(false); setEditing(null);
   }
@@ -204,13 +251,14 @@ export default function Photoshoot() {
     if (!file) return;
     const st = await import("@/lib/engine/store");
     const id = projectId || crypto.randomUUID();
-    await st.saveProject({ id, name: name || "Untitled product", updatedAt: Date.now(), product: file.file, extras: extras.map((e) => e.file), description, profile, sel, on, modelOpts: cast, backdrop, opts,
-      runs: runs.map((r) => ({ ...r, items: r.items.filter((x) => x.blob).map(({ url, ...x }) => x) })), images: all.map(({ url, ...x }) => x) });
+    await st.saveProject({ id, name: name || "Untitled product", updatedAt: Date.now(), product: file.file, extras: extras.map((e) => e.file), description, profile, sel, on, modelOpts: cast, backdrop, opts, castRef: castRef ? { blob: castRef.blob, own: castRef.own, sig: castRef.sig } : null,
+      runs: runs.map((r) => ({ ...r, items: r.items.filter((x) => x.blob).map(({ url, ctxRefs, ...x }) => x) })), images: all.map(({ url, ctxRefs, ...x }) => x) });
     setProjectId(id); setProjects(await st.listProjects());
   }
   async function loadProject(p) {
     setFile({ file: p.product, url: URL.createObjectURL(p.product) }); setExtras((p.extras || []).map((f) => ({ file: f, url: URL.createObjectURL(f) })));
     setName(p.name); setDescription(p.description || ""); setProfile(p.profile); setDir(direct(p.profile)); setSel(p.sel); setOn(p.on); setCast({ cast: "girl", age: "18-24", ethnicity: "any", ...p.modelOpts }); setBackdrop(p.backdrop); setOpts(p.opts);
+    if (p.castRef) { const eng = await import("@/lib/engine/shoot"); setCastRef({ ...p.castRef, url: URL.createObjectURL(p.castRef.blob), small: await eng.refCopy(p.castRef.blob) }); }
     const rs = p.runs || [{ id: "saved", title: "Saved images", meta: "", items: p.images }];
     setRuns(rs.map((r) => ({ ...r, items: r.items.map((x) => ({ ...x, url: URL.createObjectURL(x.blob), selected: true })) }))); setProjectId(p.id); setAnalysis({ status: "done", source: p.profile.source });
   }
@@ -224,7 +272,7 @@ export default function Photoshoot() {
   const engineList = status?.photoshoot?.engines || [];
   const anyServer = engineList.some((e) => e.configured);
   const castInfo = CAST.find((c) => c.id === cast.cast);
-  const plannedCount = profile ? planShots(selection, opts.count, { studioMode: opts.studioMode, backdrops: backs, order: dir?.order, customText: prompt, cast: cast.cast }).length : opts.count;
+  const plannedCount = profile ? planShots(selection, opts.count, { studioMode: opts.studioMode, backdrops: backs, order: dir?.order, customText: prompt, cast: cast.cast, oneSet: opts.oneSet, setScene: "x" }).length : opts.count;
   const empty = !runs.length && analysis.status === "idle";
 
   return (
@@ -355,6 +403,8 @@ export default function Photoshoot() {
               placeholder="Describe a shot, or leave empty for an AI-directed shoot" />
             <div className="composer-bar">
               <button type="button" className="pillbtn" onClick={() => setPanel(true)}><Glyph id={cast.cast} />{castInfo?.label}{castInfo?.ages && cast.cast !== "kid" ? ` · ${cast.age}` : ""}</button>
+              <select className="pillsel" aria-label="Scene" value={opts.oneSet ? "set" : "mixed"} onChange={(e) => setOpts((o) => ({ ...o, oneSet: e.target.value === "set" }))}>
+                <option value="mixed">Mixed shoot</option><option value="set">One set, many angles</option></select>
               <select className="pillsel" aria-label="Aspect" value={opts.aspect} onChange={(e) => setOpts((o) => ({ ...o, aspect: e.target.value }))}>{Object.entries(ASPECTS).map(([k, a]) => <option key={k} value={k}>{a.label}</option>)}</select>
               <select className="pillsel" aria-label="Count" value={opts.count} onChange={(e) => setOpts((o) => ({ ...o, count: Number(e.target.value) }))}>{COUNTS.map((n) => <option key={n} value={n}>{n} images</option>)}</select>
               <select className="pillsel" aria-label="Engine" value={opts.engine} onChange={(e) => setOpts((o) => ({ ...o, engine: e.target.value }))}>{ENGINES.map((e) => <option key={e.value} value={e.value}>{e.label}</option>)}</select>
@@ -385,6 +435,23 @@ export default function Photoshoot() {
                 <label>Ethnicity<select className="select" value={cast.ethnicity} onChange={(e) => setCast((o) => ({ ...o, ethnicity: e.target.value }))}>{ETHNICITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
                 {cast.cast !== "kid" && <label>Look<select className="select" value={cast.look} onChange={(e) => setCast((o) => ({ ...o, look: e.target.value }))}>{MODEL_OPTIONS.look.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
                 <label>Light<select className="select" value={cast.light} onChange={(e) => setCast((o) => ({ ...o, light: e.target.value }))}>{MODEL_OPTIONS.light.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+              </div>
+            )}
+            {isPerson(cast.cast) && (
+              <div className="castref" data-testid="castref">
+                <label className="switch"><input type="checkbox" checked={opts.keepModel} onChange={(e) => setOpts((o) => ({ ...o, keepModel: e.target.checked }))} /><span className="knob" />Same model in every shot</label>
+                {opts.keepModel && (
+                  <div className="castref-row">
+                    <div className="castref-img">{castBusy ? <span className="shimmer">Casting…</span> : castRef && (castRef.own || castRef.sig === castSig) ? <img src={castRef.url} alt="Model reference" onClick={() => setLightbox({ url: castRef.url, title: "Model reference" })} /> : <span className="hint">Created on first run</span>}</div>
+                    <div className="castref-actions">
+                      <button type="button" className="tbtn" disabled={castBusy || busy || !isPerson(cast.cast)} onClick={() => ensureCast(true).catch((e) => setError(e.message))} data-testid="new-face">{castRef ? "New face" : "Create model now"}</button>
+                      <button type="button" className="tbtn" onClick={() => ownRef.current?.click()}>Use my own model photo</button>
+                      {castRef?.own && <button type="button" className="linkish small" onClick={() => setCastRef(null)}>Remove my photo</button>}
+                      <input ref={ownRef} type="file" accept={ACCEPT.join(",")} hidden onChange={(e) => useOwnModel(e.target.files)} />
+                      <span className="hint">The face, hair, body and height stay the same across the whole shoot.</span>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -426,7 +493,8 @@ export default function Photoshoot() {
           <div className="pblock">
             <div className="ptitle">Engine</div>
             <span className="hint">{ENGINES.find((e) => e.value === opts.engine).hint}.</span>
-            {engineList.map((e) => <div key={e.id} className="srow" title={e.licence}><span className={`sdot ${e.configured ? "on" : ""}`} />{e.label} <span className="muted small">{e.daily}</span></div>)}
+            {engineList.map((e) => <div key={e.id} className="srow" title={e.licence}><span className={`sdot ${e.configured ? "on" : ""}`} />{e.label} <span className="muted small">{usage[e.id] ? `${usage[e.id]} today · ` : ""}{e.daily}</span></div>)}
+            <span className="hint">Free allowances reset every day at 5:00 AM Pakistan time (00:00 UTC). Studio and front shots never use them.</span>
             {opts.engine === "puter" && <span className="hint">A Puter sign-in opens the first time; usage counts against that Puter account.</span>}
             <label className="small" style={{ display: "block", marginTop: 10 }}>Access code (if set)<input className="input" value={accessCode} onChange={(e) => { setAccessCode(e.target.value); try { localStorage.setItem("ugc-access", e.target.value); } catch {} }} /></label>
           </div>

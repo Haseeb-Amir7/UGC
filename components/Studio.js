@@ -39,6 +39,7 @@ export default function Studio() {
   const previewCache = useRef(new Map());
   const [frame, setFrame] = useState({ pack: "studio", people: "both", placement: "auto", format: "9:16", count: 12, picked: FRAMES.map((f) => f.id),
     poses: POSES.map((p) => p.id), category: "auto", backdrop: "auto" });
+  const [fromShoot, setFromShoot] = useState(0);
   const [frameImgs, setFrameImgs] = useState([]);   // { id, raw, url, blob, frame, model, mode, format, backdrop, selected }
   const [overlay, setOverlay] = useState({ on: true, headline: "", brand: "" });
   const [headlineIdeas, setHeadlineIdeas] = useState({ busy: false, list: [], msg: "" });
@@ -62,7 +63,7 @@ export default function Studio() {
       const fmt = ["9:16", "4:5", "1:1"].includes(h.aspect) ? h.aspect : "9:16";
       setFrameImgs(h.images.map((b) => ({ id: crypto.randomUUID(), raw: b, url: URL.createObjectURL(b), blob: b, frame: "Photoshoot", model: false, mode: "photoshoot", format: fmt, selected: true })));
       setOverlay((o) => ({ ...o, on: false }));
-      setTimeout(() => document.querySelector('[data-testid="frames"]')?.scrollIntoView({ behavior: "smooth" }), 300);
+      setFromShoot(h.images.length);
     });
   }, []);
 
@@ -282,6 +283,13 @@ export default function Studio() {
       <div className="page-head">
         <div><h1>Video ads</h1><p className="sub">Your real product, a 5 to 10 second ad, rendered to MP4 right here in your browser.</p></div>
       </div>
+      {fromShoot > 0 && (
+        <div className="handoff" data-testid="handoff">
+          <div><b>{selectedImgs.length} photos from your photoshoot are ready.</b>
+            <div className="hint">Pick language, length, format and voice on the left (or keep the defaults), then make the video. It renders in this tab in about a minute.</div></div>
+          <button type="button" className="tbtn primary" data-testid="handoff-make" disabled={busy || !selectedImgs.length} onClick={() => generate(null, selectedImgs)}>{busy ? "Making video…" : "Make video ad"}</button>
+        </div>
+      )}
       <div className="grid-studio">
         <form className="card" onSubmit={generate}>
           <h2>New ad</h2>

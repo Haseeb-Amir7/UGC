@@ -24,9 +24,12 @@ export async function POST(req) {
     if (!ALLOWED.includes(f.type) || f.size > 1_500_000) return Response.json({ error: `ref_${i}: png/jpeg/webp up to 1.5 MB` }, { status: 400 });
     refs.push(new Blob([await f.arrayBuffer()], { type: f.type }));
   }
-  if (!refs.length) return Response.json({ error: "at least one product reference (ref_0) is required" }, { status: 400 });
+  const kind = String(form.get("kind") || "shot");
+  if (!refs.length && kind !== "cast") return Response.json({ error: "at least one product reference (ref_0) is required" }, { status: 400 });
+  // a casting photo has no reference image, so it goes to the text-to-image engines (9B first for faces)
+  const engine = kind === "cast" ? (String(form.get("engine")) === "fast" ? "cast_fast" : "cast") : String(form.get("engine") || "best");
   try {
-    const out = await generateImage({ prompt, width, height, seed: Number(form.get("seed")) || 1, refs }, String(form.get("engine") || "best"));
+    const out = await generateImage({ prompt, width, height, seed: Number(form.get("seed")) || 1, refs }, engine);
     return new Response(out.bytes, { headers: { "Content-Type": "image/png", "X-Engine": out.engine, "X-Model": out.model, "X-Tried": JSON.stringify(out.tried) } });
   } catch (e) {
     const status = e.code === "bad_request" ? 400 : e.code === "not_configured" ? 501 : e.code === "quota" ? 429 : 502;

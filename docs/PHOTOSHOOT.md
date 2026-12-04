@@ -55,3 +55,17 @@ could not be reached from the build sandbox: output quality must be checked with
 - QA with gemini-3.5-flash: ~13 s per image; it failed a 4B image for an altered case shape (correct call).
 - Found and fixed: the "in hand" UGC prompt produced a watch strapped to a phone; prompts now keep phones out of frame
   and QA checks that the product is used the normal way.
+
+## v10: same model and one set (Dec 2026)
+- Same model in every shot: the first run with a person creates a casting photo (FLUX klein, text only) of the chosen
+  cast, or the user uploads their own model photo. It is sent as a reference image to every people shot with the
+  instruction to keep the identical face, hairstyle, skin tone, body shape and height. "New face" re-casts.
+- Scene "One set, many angles": the first AI image becomes the location reference; the rest of the shoot keeps the same
+  location, props, wardrobe and lighting while the camera moves (wide, medium, close-up, three-quarter, low, side, high,
+  over-the-shoulder, detail, from behind).
+- Reference order sent to the engines: product, model, location, then extra product angles (max 4).
+- Default engine is now Standard (klein 4B, ~65-70/day). High quality (Qwen, then 9B) uses the allowance ~10x faster:
+  on Dec 4 a few High-quality shoots used 17.9k of the 10k daily Cloudflare neurons.
+- Per-browser daily usage counter in Run settings. Photos sent to Video ads now show a banner with one "Make video ad" button.
+- Not yet verified live: consistency quality depends on how well FLUX klein follows reference images; to be checked
+  once the Cloudflare allowance resets (00:00 UTC).
