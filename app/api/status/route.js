@@ -1,4 +1,6 @@
 import { env } from "@/lib/server/env";
+import { engineStatus } from "@/lib/server/images";
+import { visionChain } from "@/lib/server/vision";
 
 export const dynamic = "force-dynamic";
 
@@ -10,5 +12,6 @@ export async function GET() {
     voice: { gemini: Boolean(env.GEMINI_API_KEY), model: env.GEMINI_TTS_MODEL },
     background: { cloudflare: Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN), procedural: true },
     views: { cloudflare: Boolean(env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN) },
+    photoshoot: { engines: engineStatus(), vision: visionChain().map((v) => v.name) },
   });
 }

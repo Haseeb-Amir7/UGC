@@ -1,0 +1,42 @@
+# Photoshoot (one product photo -> full professional shoot)
+
+Page: `/photoshoot`. Flow: Upload -> AI analysis (editable) -> Creative direction -> Generate -> Gallery.
+
+## Why the old images looked generic (audit, Dec 2026)
+- No product understanding: category came from name keywords only; no colours, materials, printed text, audience.
+- One small reference image; extra angle photos were never sent to the image model.
+- Same 10 poses for every product, only the noun changed; lifestyle settings did not follow the category.
+- No quality check, no per-image regenerate or prompt edit, no ZIP, no 16:9 / 3:2, no saved projects.
+
+## What it does now
+1. **Analysis** (`/api/shoot/analyze`): free vision model reads category, type, exact printed text, colours, materials, finish,
+   features, audience, price tier, usage, best environments and lighting. Chain: Gemini 3.5 Flash -> Gemini 2.5 Flash ->
+   OpenRouter free -> keyword fallback. All fields editable; printed text is copied into every prompt.
+2. **Creative director** (`lib/shared/shoot.js` `direct`): per-category playbook (which studio looks, which shot type leads),
+   adjusted by price tier and product lightness; campaign colours from the product palette; reasons shown to the user.
+3. **Style library** (original, no copied images): Studio 7, Angles 10, Lifestyle per category (+ AI-suggested settings),
+   AI model poses per category with gender / age / look / light, UGC 11 formats.
+4. **Reference preservation**: product cutout + up to 3 real extra angles sent as references; studio and front shots are
+   rendered in the browser with the real product (exact label, no quota); unseen angles are labelled "AI interpretation"
+   and prompts forbid inventing text, logos, buttons or ports.
+5. **QA** (`/api/shoot/qa`): vision model compares each AI image with the product photo (match, text, anatomy, floating
+   objects). A failed image is regenerated once with the QA fix; the better one is kept. Scores shown on each image.
+6. Gallery: select, download one, ZIP, regenerate, edit prompt, save project (IndexedDB), send selected photos to the video studio.
+
+## Image engines (all free, `lib/server/images`)
+| Engine | How | Free amount | Licence |
+|---|---|---|---|
+| Qwen Image Edit (HF Space, ZeroGPU) | `HF_TOKEN`, Gradio API | ~5 GPU min/day (~3-6 images) | Apache-2.0 |
+| FLUX.2 klein 9B (Cloudflare) | same keys as backgrounds | ~6 images/day | non-commercial weights |
+| FLUX.2 klein 4B (Cloudflare) | same keys | ~65-70 images/day | Apache-2.0 |
+| Nano Banana 2.1 (Puter.js, browser) | user signs in to Puter | the user's own free monthly allowance | Google terms |
+"Best free" tries Qwen -> 9B -> 4B, moving on only when one is not set up or out of quota. No paid engine is ever called.
+
+Checked and not used: Gemini image models and Imagen (no free API tier), Hugging Face Inference Providers (~$0.10/month),
+Pollinations (reference images need public URLs; anonymous output has a logo), AI Horde (SD img2img changes the product).
+
+## Tested
+Headless Chromium against mock providers, 8 categories (perfume, skincare, shoes, watch, clothing, electronics, food,
+home decor) in 1:1, 4:5, 9:16, 16:9, 3:2: analysis, plan, generation, QA + auto-retry, ZIP, regenerate, edit prompt,
+save/reload project, hand-off to video, and the no-keys path. Real engines (Cloudflare, Hugging Face, Puter, Gemini vision)
+could not be reached from the build sandbox: output quality must be checked with real keys.

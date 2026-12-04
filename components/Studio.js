@@ -53,6 +53,17 @@ export default function Studio() {
     fetch("/api/status").then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
     try { setForm((f) => ({ ...f, accessCode: localStorage.getItem("ugc-access") || "" })); } catch {}
     refresh();
+    // photos handed over from the Photoshoot page
+    if (new URLSearchParams(window.location.search).get("from") === "photoshoot") import("@/lib/engine/store").then(async ({ takeHandoff }) => {
+      const h = await takeHandoff();
+      if (!h) return;
+      setFiles([{ file: h.product, url: URL.createObjectURL(h.product) }]);
+      setForm((f) => ({ ...f, name: h.name || f.name, description: h.description || f.description }));
+      const fmt = ["9:16", "4:5", "1:1"].includes(h.aspect) ? h.aspect : "9:16";
+      setFrameImgs(h.images.map((b) => ({ id: crypto.randomUUID(), raw: b, url: URL.createObjectURL(b), blob: b, frame: "Photoshoot", model: false, mode: "photoshoot", format: fmt, selected: true })));
+      setOverlay((o) => ({ ...o, on: false }));
+      setTimeout(() => document.querySelector('[data-testid="frames"]')?.scrollIntoView({ behavior: "smooth" }), 300);
+    });
   }, []);
 
   async function refresh() {

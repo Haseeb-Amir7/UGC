@@ -8,6 +8,7 @@ export default function RootLayout({ children }) {
       <body>
         <header className="topbar">
           <a href="/" className="brand"><span className="brand-mark"><span /></span>UGC Ad Studio</a>
+          <nav className="nav"><a href="/photoshoot">Photoshoot</a><a href="/">Video ads</a></nav>
         </header>
         {children}
       </body>

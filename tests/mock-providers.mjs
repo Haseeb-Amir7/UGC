@@ -84,6 +84,20 @@ http.createServer((req, res) => {
         console.log("SCENE", form.get("input_image_0") ? "blend" : "exact", w, h, prompt.slice(0, 50));
         return json(res, 200, { result: { image: fs.readFileSync("/tmp/mock_scene.png").toString("base64") }, success: true });
       }
+      if (prompt.includes("The product is the exact item in image 1")) {
+        // photoshoot shot: requested size, a scene colour per style, a "person" block when a model is asked for
+        const w = Number(form.get("width")), h = Number(form.get("height"));
+        const refs = [0, 1, 2, 3].filter((i) => form.get(`input_image_${i}`));
+        fs.writeFileSync("/tmp/mock_ref.png", Buffer.from(await form.get("input_image_0").arrayBuffer()));
+        const hue = [...prompt.slice(0, 60)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
+        const person = /fictional (adult|creator|model)/.test(prompt);
+        const col = execFileSync("python3", ["-c", `import colorsys;r,g,b=colorsys.hls_to_rgb(${hue}/360,0.55,0.35);print('%02x%02x%02x'%(int(r*255),int(g*255),int(b*255)))`]).toString().trim();
+        const pw = Math.round(Math.min(w, h) * 0.55);
+        execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=0x${col}:s=${w}x${h}`, "-i", "/tmp/mock_ref.png", "-filter_complex",
+          `[0:v]${person ? `drawbox=x=${Math.round(w * 0.6)}:y=${Math.round(h * 0.2)}:w=${Math.round(w * 0.3)}:h=${Math.round(h * 0.7)}:color=0xb58c6e:t=fill,` : ""}noise=alls=8:allf=t[bg];[1:v]scale=${pw}:-1[p];[bg][p]overlay=(W-w)/2:(H-h)/2`, "-frames:v", "1", "/tmp/mock_shot.png"]);
+        console.log("SHOOT", w, h, "refs=" + refs.length, person ? "person" : "", prompt.slice(0, 70));
+        return json(res, 200, { result: { image: fs.readFileSync("/tmp/mock_shot.png").toString("base64") }, success: true });
+      }
       const img = Buffer.from(await form.get("input_image_0").arrayBuffer());
       fs.writeFileSync("/tmp/mock_in.png", img);
       const vf = /back/.test(prompt) ? "hflip,eq=brightness=-0.08" : /above/.test(prompt) ? "scale=iw:ih*0.55" : /below/.test(prompt) ? "scale=iw:ih*0.8,vflip,vflip" : /right/.test(prompt) ? "scale=iw*0.7:ih" : "scale=iw*0.7:ih,hflip";
@@ -116,6 +130,26 @@ http.createServer((req, res) => {
       return json(res, 200, { choices: [{ message: { content } }] });
     }
     if (req.url.startsWith("/gemini429/")) return json(res, 429, { error: { message: "quota" } });
+    if (req.url.startsWith("/gemini/") && req.url.includes(":generateContent") && body.contents?.[0]?.parts?.some((p) => p.inline_data)) {
+      const parts = body.contents[0].parts, text = parts.find((p) => p.text)?.text || "";
+      if (text.startsWith("You are a senior commercial product photographer")) {
+        const name = (text.match(/The seller calls it "([^"]+)"/) || [])[1] || "Product";
+        const cats = { perfume: /perfume|parfum|noir/i, skincare: /serum|cream|glow/i, footwear: /sneaker|shoe|runner/i, watch: /watch/i, apparel: /shirt|tee|hoodie/i, electronics: /earbud|headphone|speaker/i, food: /chips|snack|crisps/i, home_decor: /vase|candle/i };
+        const category = Object.entries(cats).find(([, re]) => re.test(name))?.[0] || "other";
+        console.log("ANALYZE", name, category, "images=" + parts.filter((p) => p.inline_data).length);
+        const profile = { category, product_type: name.toLowerCase(), visible_text: name.split(/\s+/).slice(0, 2).map((w) => w.toUpperCase()), colors: { perfume: [{ name: "amber", hex: "#c98a2b" }], skincare: [{ name: "amber", hex: "#b86a2a" }], footwear: [{ name: "white", hex: "#f2f2f0" }], watch: [{ name: "navy", hex: "#142033" }], apparel: [{ name: "navy blue", hex: "#284a8c" }], electronics: [{ name: "white", hex: "#fafafa" }], food: [{ name: "red", hex: "#dc2828" }], home_decor: [{ name: "sage green", hex: "#789682" }] }[category] || [{ name: "grey", hex: "#888888" }],
+          materials: ["glass"], finish: "glossy", shape: "compact", features: ["clean label"], packaging: "none visible", audience: "young professionals", price_tier: { perfume: "luxury", watch: "premium", food: "budget", apparel: "mid" }[category] || "mid", usage: "held", visible_side: "front",
+          environments: [`${name} on a sunlit stone bench`, `${name} beside a linen napkin and coffee`], mood: "calm luxury", lighting: "soft directional window light" };
+        return json(res, 200, { candidates: [{ content: { parts: [{ text: "```json\n" + JSON.stringify(profile) + "\n```" }] } }] });
+      }
+      if (text.startsWith("Image 1 is the real product photo")) {
+        globalThis.qaCount = (globalThis.qaCount || 0) + 1;
+        const fail = globalThis.qaCount % 4 === 0;
+        console.log("QA", globalThis.qaCount, fail ? "fail" : "pass");
+        const qa = fail ? { product_match: 4, text_ok: false, realism: 6, defects: ["label text garbled"], verdict: "fail", fix: "copy the label text exactly" } : { product_match: 8, text_ok: true, realism: 8, defects: [], verdict: "pass", fix: "" };
+        return json(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify(qa) }] } }] });
+      }
+    }
     if (req.url.startsWith("/gemini/")) {
       console.log("VOICE", JSON.stringify(body.generation_config || body.generationConfig), JSON.stringify(body.input?.[0]?.content?.[0]?.annotations || []));
       const text = body.input?.[0]?.content?.[0]?.text || body.contents?.[0]?.parts?.[0]?.text || "";
