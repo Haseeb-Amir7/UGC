@@ -40,3 +40,18 @@ Headless Chromium against mock providers, 8 categories (perfume, skincare, shoes
 home decor) in 1:1, 4:5, 9:16, 16:9, 3:2: analysis, plan, generation, QA + auto-retry, ZIP, regenerate, edit prompt,
 save/reload project, hand-off to video, and the no-keys path. Real engines (Cloudflare, Hugging Face, Puter, Gemini vision)
 could not be reached from the build sandbox: output quality must be checked with real keys.
+
+## v9: AI-Studio style app + casting (Dec 2026)
+- New app shell: dark sidebar, Photoshoot is the home page (`/`), video ads moved to `/video`.
+- Photoshoot works like a prompt playground: attach the product in the composer, type a shot ("girl at a cafe holding it")
+  or leave it empty for an AI-directed shoot, Run (Ctrl+Enter). Analysis and each run appear in the feed; Run settings on the right.
+- Casting: no model, hands only, woman, man, girl (18-24), boy (18-24), kid (6-10, family-friendly, blocked for perfume,
+  makeup and jewelry), couple; plus age, ethnicity, look and light. All models are fictional.
+- Script AI now also works with only GEMINI_API_KEY (Gemini OpenAI-compatible endpoint).
+
+## Verified live (ugc-add-six.vercel.app, Dec 4 2026, real keys)
+- Product analysis with gemini-3.5-flash: ~13 s, correct category, materials, features and settings for a smartwatch photo.
+- FLUX.2 klein 4B: ~6 s per 1024x1280 image; klein 9B: ~7 s. Model-on-wrist shots were realistic; 9B kept the watch closest.
+- QA with gemini-3.5-flash: ~13 s per image; it failed a 4B image for an altered case shape (correct call).
+- Found and fixed: the "in hand" UGC prompt produced a watch strapped to a phone; prompts now keep phones out of frame
+  and QA checks that the product is used the normal way.

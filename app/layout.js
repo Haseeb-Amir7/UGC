@@ -1,16 +1,13 @@
 import "./globals.css";
+import AppShell from "@/components/AppShell";
 
-export const metadata = { title: "UGC Ad Studio", description: "Product-first AI UGC ads, rendered in your browser" };
+export const metadata = { title: "UGC Studio", description: "AI product photoshoots and UGC video ads, free" };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
-        <header className="topbar">
-          <a href="/" className="brand"><span className="brand-mark"><span /></span>UGC Ad Studio</a>
-          <nav className="nav"><a href="/photoshoot">Photoshoot</a><a href="/">Video ads</a></nav>
-        </header>
-        {children}
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

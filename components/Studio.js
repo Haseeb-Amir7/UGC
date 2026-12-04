@@ -280,7 +280,7 @@ export default function Studio() {
   return (
     <main className="page">
       <div className="page-head">
-        <div><h1>Studio</h1><p className="sub">Your real product, a 5 to 10 second ad, rendered to MP4 right here in your browser.</p></div>
+        <div><h1>Video ads</h1><p className="sub">Your real product, a 5 to 10 second ad, rendered to MP4 right here in your browser.</p></div>
       </div>
       <div className="grid-studio">
         <form className="card" onSubmit={generate}>
