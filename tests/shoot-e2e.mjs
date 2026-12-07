@@ -28,12 +28,13 @@ for (const c of cases) {
     if (c.extras) await (await page.$('input[data-testid="shoot-extra"]')).uploadFile(...c.extras.map((f) => path.join(FIX, f)));
     if (c.name) { await page.$eval('[aria-label="Product name"]', (e) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(e, ""); e.dispatchEvent(new Event("input", { bubbles: true })); }); await page.type('[aria-label="Product name"]', c.name); }
     if (c.prompt) await page.type('[data-testid="prompt"]', c.prompt);
-    const sel = (label, value) => page.select(`select[aria-label="${label}"]`, String(value));
-    if (c.aspect) await sel("Aspect", c.aspect);
-    if (c.count) await sel("Count", c.count);
-    if (c.engine) await sel("Engine", c.engine);
+    const pick = async (group, value) => { await page.waitForSelector(`[data-testid="${group}-${value}"]`); await page.click(`[data-testid="${group}-${value}"]`); };
+    if (c.aspect) await pick("aspect", c.aspect);
+    if (c.count) await pick("count", c.count);
+    if (c.engine) await pick("engine", c.engine);
+    if (c.variants !== undefined) await pick("variants", c.variants);
     if (c.cast) await page.click(`[data-testid="cast-${c.cast}"]`);
-    if (c.scene) await sel("Scene", c.scene);
+    if (c.scene) await pick("scene", c.scene);
     await page.waitForFunction(() => !document.querySelector('[data-testid="run"]').disabled);
     await page.click('[data-testid="run"]');
     await page.waitForFunction(() => document.querySelector('[data-testid="profile"] .facts'), { timeout: 60000 });
@@ -43,10 +44,14 @@ for (const c of cases) {
       src: document.querySelector('[data-testid="profile"] .msg-head .small')?.textContent }));
     console.log(`[${c.id}] analysis: ${prof.cat} | text "${prof.text}" | ${prof.src}`);
     if (c.expectCat && prof.cat !== c.expectCat) throw new Error(`category ${prof.cat} != ${c.expectCat}`);
-    for (let t = 0; t < 900; t++) { await new Promise((r) => setTimeout(r, 1000)); if (await page.evaluate(() => document.querySelector('[data-testid="run"]')?.textContent.startsWith("Run"))) break; }
+    for (let t = 0; t < 900; t++) { await new Promise((r) => setTimeout(r, 1000)); if (await page.evaluate(() => document.querySelector('[data-testid="run"]')?.dataset.state === "idle")) break; }
     const plan = await page.$$eval('[data-testid="shot"] figcaption b', (els) => els.map((e) => e.textContent));
     console.log(`[${c.id}] shots: ${plan.join(" | ")}`);
     if (c.shotDone) await page.screenshot({ path: path.join(OUT, `${c.id}_ui_done.png`) });
+    if (c.shotCredits) { await page.click('[data-testid="credits"]'); await page.waitForSelector('[data-testid="credits-panel"]'); await new Promise((r) => setTimeout(r, 400));
+      console.log(`[${c.id}] credits: ${await page.$eval('[data-testid="credits-left"]', (e) => e.textContent)} left | pools: ${await page.$$eval('.pool', (els) => els.map((e) => e.className.replace("pool ", "") + ":" + e.querySelector(".pool-num").textContent).join(", "))}`);
+      console.log(`[${c.id}] engines: ${await page.$$eval('.eng', (els) => els.map((e) => `${e.dataset.testid.slice(7)}${e.disabled ? "(grey: " + e.querySelector(".eng-side small").textContent + ")" : ""}`).join(", "))}`);
+      await page.screenshot({ path: path.join(OUT, `${c.id}_ui_credits.png`) }); await page.click('[data-testid="credits"]'); }
     const shots = await page.$$eval('[data-testid="shot"]', (els) => els.map((e) => ({ title: e.querySelector("figcaption b").textContent, chips: [...e.querySelectorAll(".chip")].map((x) => x.textContent), ai: Boolean(e.querySelector(".tag.tl")) })));
     const err = await page.evaluate(() => document.querySelector('[data-testid="shoot-error"]')?.textContent);
     if (err) console.log(`[${c.id}] message: ${err}`);
@@ -70,13 +75,13 @@ for (const c of cases) {
     if (c.regenerate) {
       const before = await page.$eval('[data-testid="shot"] img', (e) => e.src);
       await page.evaluate(() => [...document.querySelectorAll('[data-testid="shot"]')][1].querySelectorAll(".tile-bar button")[1].click());
-      await page.waitForFunction((b) => [...document.querySelectorAll('[data-testid="shot"] img')][1]?.src !== b && document.querySelector('[data-testid="run"]').textContent.startsWith("Run"), { timeout: 120000 }, before);
+      await page.waitForFunction((b) => [...document.querySelectorAll('[data-testid="shot"] img')][1]?.src !== b && document.querySelector('[data-testid="run"]').dataset.state === "idle", { timeout: 120000 }, before);
       console.log(`[${c.id}] regenerate: ok`);
       await page.evaluate(() => [...document.querySelectorAll('[data-testid="shot"]')][1].querySelectorAll(".tile-bar button")[2].click());
       await page.waitForSelector('[data-testid="shot"] textarea');
       await page.evaluate(() => { const t = document.querySelector('[data-testid="shot"] textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set; set.call(t, t.value + " Add a single red rose."); t.dispatchEvent(new Event("input", { bubbles: true })); });
       await page.evaluate(() => [...document.querySelectorAll('[data-testid="shot"] .edit-box button')].find((b) => b.textContent.startsWith("Generate with")).click());
-      await page.waitForFunction(() => !document.querySelector('[data-testid="shot"] textarea') && document.querySelector('[data-testid="run"]').textContent.startsWith("Run"), { timeout: 120000 });
+      await page.waitForFunction(() => !document.querySelector('[data-testid="shot"] textarea') && document.querySelector('[data-testid="run"]').dataset.state === "idle", { timeout: 120000 });
       console.log(`[${c.id}] edit prompt: ok`);
     }
     if (c.save) {

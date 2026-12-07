@@ -1,4 +1,5 @@
 import { env, checkAccess } from "@/lib/server/env";
+import { userWindow, limitResponse, chargeCookie, limitHeaders, ENGINE_COST } from "@/lib/server/credits";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -7,6 +8,9 @@ export const maxDuration = 60;
 export async function POST(req) {
   const denied = checkAccess(req);
   if (denied) return denied;
+  const win = userWindow(req);
+  const over = limitResponse(win);
+  if (over) return over;
   if (!env.CLOUDFLARE_ACCOUNT_ID || !env.CLOUDFLARE_API_TOKEN) return Response.json({ error: "not configured", code: "not_configured" }, { status: 501 });
   const b = await req.json().catch(() => ({}));
   const prompt = String(b.prompt || "").slice(0, 800);
@@ -18,7 +22,8 @@ export async function POST(req) {
     if (!r.ok) return Response.json({ error: `HTTP ${r.status}`, code: "error" }, { status: 502 });
     const ct = r.headers.get("content-type") || "";
     const bytes = ct.startsWith("image/") ? Buffer.from(await r.arrayBuffer()) : Buffer.from((await r.json()).result.image, "base64");
-    return new Response(bytes, { headers: { "Content-Type": "image/png", "X-Image-Model": `cloudflare:${env.CLOUDFLARE_IMAGE_MODEL}` } });
+    const st = chargeCookie(win, ENGINE_COST.background);
+    return new Response(bytes, { headers: { "Set-Cookie": st.cookie, ...limitHeaders(st), "Content-Type": "image/png", "X-Image-Model": `cloudflare:${env.CLOUDFLARE_IMAGE_MODEL}` } });
   } catch (e) {
     return Response.json({ error: String(e.message || e), code: "error" }, { status: 502 });
   }

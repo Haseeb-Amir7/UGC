@@ -50,6 +50,24 @@ http.createServer((req, res) => {
   req.on("data", (c) => chunks.push(c));
   req.on("end", async () => {
     const buf = Buffer.concat(chunks);
+    if (req.url.startsWith("/cfquota/")) return json(res, 429, { errors: [{ code: 4006, message: "you have used up your daily free allocation of 10,000 neurons" }] });
+    if (req.url.startsWith("/gw/v1/credits")) return json(res, 200, { balance: (4.62 - 0.02 * (globalThis.gw || 0)).toFixed(4), total_used: (0.38 + 0.02 * (globalThis.gw || 0)).toFixed(4) });
+    if (req.url.startsWith("/gw/")) {
+      // Vercel AI Gateway images API: answers a SQUARE image whatever was asked, so the client cover-crop is exercised
+      const body = JSON.parse(buf.toString() || "{}");
+      if (req.headers.authorization !== "Bearer gwkey") return json(res, 401, { error: { message: "bad key" } });
+      globalThis.gw = (globalThis.gw || 0) + 1;
+      if (process.env.GW_LIMIT && globalThis.gw > Number(process.env.GW_LIMIT)) return json(res, 402, { error: { message: "Insufficient credit balance" } });
+      const imgs = body.images || [];
+      console.log("GATEWAY", req.url, body.model, "refs=" + imgs.length, "n=" + globalThis.gw, (body.prompt || "").slice(0, 50));
+      const args = ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x6a7f5a:s=1024x1024"];
+      if (imgs[0]) {
+        fs.writeFileSync("/tmp/mock_gw.png", Buffer.from(imgs[0].image_url.replace(/^data:[^,]+,/, ""), "base64"));
+        args.push("-i", "/tmp/mock_gw.png", "-filter_complex", "[1:v]scale=480:-1[p];[0:v][p]overlay=(W-w)/2:(H-h)/2");
+      }
+      args.push("-frames:v", "1", "-f", "image2pipe", "-vcodec", "mjpeg", "-");
+      return json(res, 200, { created: 1, data: [{ b64_json: execFileSync("ffmpeg", args).toString("base64") }] });
+    }
     if ((req.headers["content-type"] || "").startsWith("multipart/form-data")) {
       // Cloudflare FLUX.2 views: make a plausible "other angle" from the input image
       const form = await new Request("http://x", { method: "POST", headers: { "content-type": req.headers["content-type"] }, body: buf }).formData();

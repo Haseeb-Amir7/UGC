@@ -1,52 +1,92 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { installFetchWatcher, refreshCredits, useCredits, view, fmtIn, fmtAt } from "@/lib/engine/credits";
 
 const NAV = [
   { href: "/", label: "Photoshoot", icon: "M4 7h3l2-2h6l2 2h3v12H4z M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" },
   { href: "/video", label: "Video ads", icon: "M4 6h12v12H4z M16 10l4-2v8l-4-2z" },
+  { href: "/pricing", label: "Pricing", icon: "M4 12l8-8h7v7l-8 8z M15.5 8.5h.01" },
 ];
+const TITLES = { "/": "AI Photoshoot", "/video": "Video ads", "/pricing": "Pricing" };
 
-function Icon({ d }) {
-  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+function Icon({ d, s = 20 }) {
+  return <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={d} /></svg>;
+}
+export function Bolt({ s = 14 }) { return <svg viewBox="0 0 24 24" width={s} height={s} aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z" fill="currentColor" /></svg>; }
+
+function Ring({ pct }) {
+  const r = 8, c = 2 * Math.PI * r;
+  return <svg viewBox="0 0 20 20" width="20" height="20" className="ring" aria-hidden="true"><circle cx="10" cy="10" r={r} className="ring-bg" /><circle cx="10" cy="10" r={r} className="ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} /></svg>;
+}
+
+function CreditsPanel({ v, now, onClose }) {
+  const u = v.user;
+  return (
+    <div className="cpanel" role="dialog" aria-label="Credits" data-testid="credits-panel">
+      <div className="cp-head"><b>Your credits</b><button type="button" className="icon-btn" onClick={onClose} aria-label="Close">✕</button></div>
+      {u && (
+        <div className="cp-user">
+          <div className="cp-big"><Bolt s={18} /><span data-testid="credits-left">{u.left}</span><small>/ {u.limit}</small></div>
+          <div className="bar"><div style={{ width: `${(u.left / u.limit) * 100}%` }} /></div>
+          <p className="muted small">{u.left <= 0 ? <>Limit reached. Refills in <b>{fmtIn(u.resetAt - now)}</b> at {fmtAt(u.resetAt)}.</> : u.resetAt ? <>Full refill in {fmtIn(u.resetAt - now)} ({fmtAt(u.resetAt)}). Every {v.windowHours || 5} hours you get {u.limit} credits.</> : <>{u.limit} credits every {v.windowHours || 5} hours. The timer starts with your first AI image.</>}</p>
+        </div>
+      )}
+      <div className="cp-cost"><span><Bolt s={11} />1</span>FLUX or Grok image<span><Bolt s={11} />2</span>Gemini image<span><Bolt s={11} />3</span>High quality (Qwen, FLUX 9B)<span className="free">0</span>Studio shots and ad variants, always free</div>
+      <div className="cp-label">Free engines behind your credits</div>
+      {v.pools.map((p) => (
+        <div key={p.id} className={`pool ${p.state}`} data-testid={`pool-${p.id}`}>
+          <div className="pool-top"><span className={`sdot ${p.state === "ok" || p.state === "low" ? "on" : ""} ${p.state}`} /><b>{p.label}</b>
+            <span className="pool-num">{p.state === "off" ? "Not set up" : p.state === "out" ? "Used up" : `≈ ${p.images} images`}</span></div>
+          <div className="bar thin"><div style={{ width: `${p.pct * 100}%` }} /></div>
+          <div className="muted xsmall">{p.state === "out" ? `Refills ${p.refillAt ? `in ${fmtIn(p.refillAt - now)}` : "soon"}` : p.id === "gateway" ? `${p.live ? `$${p.remaining.toFixed(2)} live balance` : "estimated"} · refills every 30 days` : `${p.note} · resets in ${fmtIn(p.resetAt - now)}`}{!p.live && p.state !== "off" && p.id !== "gateway" ? " · estimated" : ""}</div>
+        </div>
+      ))}
+      <p className="muted xsmall">Nothing here ever charges money. When an engine runs out it greys out and the next free one takes over.</p>
+    </div>
+  );
 }
 
 export default function AppShell({ children }) {
   const path = usePathname();
-  const [open, setOpen] = useState(true);
-  const [status, setStatus] = useState(null);
+  const s = useCredits();
+  const [now, setNow] = useState(Date.now());
+  const [open, setOpen] = useState(false);
+  const pop = useRef(null);
   useEffect(() => {
-    try { setOpen(localStorage.getItem("ugc-nav") !== "0"); } catch {}
-    fetch("/api/status").then((r) => r.json()).then(setStatus).catch(() => {});
+    installFetchWatcher();
+    refreshCredits();
+    const a = setInterval(() => setNow(Date.now()), 30000);
+    const b = setInterval(refreshCredits, 120000);
+    return () => { clearInterval(a); clearInterval(b); };
   }, []);
-  const toggle = () => setOpen((o) => { try { localStorage.setItem("ugc-nav", o ? "0" : "1"); } catch {} return !o; });
-  const engines = status?.photoshoot?.engines || [];
-  const dot = (ok) => <span className={`sdot ${ok ? "on" : ""}`} />;
+  useEffect(() => {
+    if (!open) return;
+    const f = (e) => { if (pop.current && !pop.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", f); return () => document.removeEventListener("mousedown", f);
+  }, [open]);
+  const v = { ...view(s, now), windowHours: s.data?.user?.windowHours };
+  const u = v.user;
   return (
-    <div className={`shell ${open ? "" : "collapsed"}`}>
-      <aside className="side">
-        <div className="side-top">
-          <a href="/" className="logo"><span className="logo-mark" />{open && <span>UGC Studio</span>}</a>
-          <button type="button" className="icon-btn" onClick={toggle} aria-label="Toggle sidebar">
-            <Icon d={open ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
-          </button>
-        </div>
-        {open && <div className="side-label">Create</div>}
-        <nav className="side-nav">
-          {NAV.map((n) => (
-            <a key={n.href} href={n.href} className={path === n.href ? "active" : ""} title={n.label}><Icon d={n.icon} />{open && <span>{n.label}</span>}</a>
-          ))}
+    <div className="shell">
+      <aside className="rail">
+        <a href="/" className="logo" aria-label="UGC Studio home"><span className="logo-mark" /></a>
+        <nav className="rail-nav">
+          {NAV.map((n) => <a key={n.href} href={n.href} className={path === n.href ? "active" : ""}><Icon d={n.icon} /><span>{n.label}</span></a>)}
         </nav>
-        {open && status && (
-          <div className="side-status">
-            <div className="side-label">Free engines</div>
-            {engines.map((e) => <div key={e.id} className="srow" title={e.daily}>{dot(e.configured)}{e.label.replace(/ \(.+\)/, "")}</div>)}
-            <div className="srow">{dot(status.photoshoot?.vision?.length)}Vision analysis</div>
-            <div className="srow">{dot(status.voice?.gemini)}Voice</div>
-          </div>
-        )}
       </aside>
-      <div className="shell-main">{children}</div>
+      <div className="shell-main">
+        <header className="topbar2">
+          <div className="crumb"><span className="brandname">UGC Studio</span><span className="sep">/</span><b>{TITLES[path] || ""}</b></div>
+          <div className="top-right" ref={pop}>
+            <button type="button" className={`credits ${v.userOut ? "out" : ""}`} onClick={() => { setOpen((o) => !o); refreshCredits(); }} data-testid="credits" aria-expanded={open}>
+              <Ring pct={u ? u.left / u.limit : 1} /><Bolt /><b>{u ? u.left : "…"}</b><span className="muted">{u?.left <= 0 && u.resetAt ? `refills in ${fmtIn(u.resetAt - now)}` : "credits"}</span>
+            </button>
+            {open && <CreditsPanel v={v} now={now} onClose={() => setOpen(false)} />}
+          </div>
+        </header>
+        <div className="shell-body">{children}</div>
+      </div>
     </div>
   );
 }

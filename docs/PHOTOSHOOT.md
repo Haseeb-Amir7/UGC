@@ -69,3 +69,30 @@ could not be reached from the build sandbox: output quality must be checked with
 - Per-browser daily usage counter in Run settings. Photos sent to Video ads now show a banner with one "Make video ad" button.
 - Not yet verified live: consistency quality depends on how well FLUX klein follows reference images; to be checked
   once the Cloudflare allowance resets (00:00 UTC).
+
+## v11: Auto (all free) engine, Grok Imagine, ad variants for 100+ images
+
+- New engine `grok` (xAI Grok Imagine) and `gemini` (Gemini 3.1 Flash Image) through Vercel AI Gateway (`lib/server/images/gateway.js`).
+  - Auth: `AI_GATEWAY_API_KEY` if set, otherwise the project's OIDC token that Vercel sends to every function (`x-vercel-oidc-token`). No key is needed on the Vercel deployment.
+  - Paid only from the gateway's free credit ($5 every 30 days on a free account, roughly 250 Grok images). When it runs out the gateway answers 402/429 and the app moves on; nothing is charged.
+- New default engine **Auto (all free)**: cf4b, then grok, qwen, cf9b, gemini. Each call skips any engine whose free allowance is used up.
+- Engines return different sizes, so the browser cover-crops every AI image to the chosen aspect (`coverFit` in `lib/engine/variants.js`).
+- **Ad variants** (composer select, default +4): each AI photo also becomes feed square, story 9:16, tight crop, warm, cool, film, punchy, mono and headline versions, made in the browser. They reframe and grade only, so the product is never redrawn, and they use no AI allowance.
+- Tested with mocks: 24 photos + 8 variants each gave 168 images, ZIP and save/reload of all 168 pass. Gateway exhaustion (402) falls through to the next engine and ends with a clear message. Auto with Cloudflare out of quota went to Grok.
+- Not yet verified live: the OIDC call to the real AI Gateway (needs the next deploy).
+
+## v12: studio UI and one credit system
+
+- New shell: slim icon rail, top bar with a credits pill (ring + number). Clicking it opens the credits panel: the visitor's credits, what each image costs, and every free engine with an approximate remaining count, refill time, and a grey "Used up" state.
+- Photoshoot page redesigned as create panel (product, prompt, model, scene, aspect, output, engine, advanced) plus a canvas with All / AI photos / Ad variants / Studio tabs and a masonry grid. Fonts: Bricolage Grotesque (display) and Instrument Sans (UI), self-hosted.
+- Credits: 1 per FLUX 4B or Grok image, 2 per Gemini, 3 per Qwen or FLUX 9B. Studio shots and ad variants cost 0.
+- Per-visitor limit: `USER_CREDITS` (default 30) every `USER_WINDOW_HOURS` (default 5), kept in an HMAC-signed cookie (`CREDIT_SECRET`, falls back to another server secret). Enforced in `/api/shoot/image`, `/api/scene`, `/api/views`, `/api/background`. Limitation: clearing cookies or using another browser gives a new window; real per-person limits need sign-in plus a database.
+- Pools: Vercel AI Gateway balance is live (`GET /v1/credits`). Cloudflare and Hugging Face are estimated from this browser's usage plus quota errors; an engine that returns a quota error is greyed until its reset (00:00 UTC, or 6 h re-check for the gateway). Engine cards for used-up pools are disabled and the choice falls back to Auto.
+- `/api/credits` returns the visitor window, pools and engine costs.
+- Tested with mocks: credit headers count down 6→0 then 429 `user_limit`; tampered cookie is rejected; UI greys Cloudflare after a quota error and greys every engine at 0 credits; full shoot + variants + ZIP + save/reload + regenerate + edit prompt + photoshoot to video handoff (MP4 rendered) all pass; mobile layout checked.
+
+## v13: landing page photos and pricing
+
+- Home hero and a "Looks you can shoot" gallery use free-licence Pexels photos (loaded from the Pexels CDN, credited on the page). "Use this look" fills the prompt.
+- Pricing section on the home page and at `/pricing`: Free (live, matches the real limits), Pro and Max shown as "Coming soon" with no checkout. Monthly/yearly toggle.
+- Photo URLs were checked to load in Chrome; layout was checked with stand-in images because the build sandbox cannot reach Pexels.

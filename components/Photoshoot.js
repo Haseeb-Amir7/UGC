@@ -2,6 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ASPECTS, CATEGORIES, STUDIO, ANGLES, UGC, MODEL_OPTIONS, CAST, KID_BLOCKED, ETHNICITY, getCategory, direct, planShots, shotTitle, buildPrompt, fallbackProfile, baseScene } from "@/lib/shared/shoot";
 import { BACKDROPS, getBackdrop } from "@/lib/shared/studio";
+import { useCredits, view, fmtIn, fmtAt } from "@/lib/engine/credits";
+import { Bolt } from "@/components/AppShell";
+import { HeroMosaic, LooksGallery, Pricing } from "@/components/Landing";
 
 const GROUPS = [
   { id: "studio", label: "Studio", hint: "Your exact product on a set. Unlimited, no AI." },
@@ -11,11 +14,15 @@ const GROUPS = [
   { id: "ugc", label: "UGC", hint: "Phone-shot, natural social content." },
 ];
 const ENGINES = [
-  { value: "fast", label: "Standard", hint: "FLUX klein 4B first: about 65 to 70 free images a day" },
-  { value: "best", label: "High quality", hint: "Qwen Edit (Hugging Face, a few a day), then FLUX klein 9B (about 6 a day), then 4B. Uses the daily allowance about 10 times faster" },
-  { value: "puter", label: "Nano Banana", hint: "Google's model through your own free Puter account" },
+  { value: "auto", label: "Auto", sub: "Every free engine in turn", cost: 1, tag: "Recommended" },
+  { value: "fast", label: "FLUX klein", sub: "Fast, Cloudflare", cost: 1 },
+  { value: "grok", label: "Grok Imagine", sub: "xAI, via Vercel AI Gateway", cost: 1 },
+  { value: "best", label: "Qwen Edit HQ", sub: "Most faithful, Hugging Face", cost: 3 },
+  { value: "puter", label: "Nano Banana", sub: "Your own Puter account", cost: 0 },
 ];
-const COUNTS = [4, 6, 8, 12, 16];
+const COUNTS = [4, 8, 12, 16, 24, 48];
+const VARIANTS = [0, 2, 4, 8, 12];
+const ASPECT_BOX = { "1:1": [16, 16], "4:5": [14, 17.5], "9:16": [11, 19.5], "16:9": [20, 11.25], "3:2": [19, 12.7] };
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
 const IDEAS = [
   "Girl at a sunny cafe table holding it, candid",
@@ -52,7 +59,7 @@ export default function Photoshoot() {
   const [cast, setCast] = useState({ cast: "girl", age: "18-24", ethnicity: "any", look: "minimal", light: "daylight" });
   const castTouched = useRef(false);
   const [backdrop, setBackdrop] = useState("auto");
-  const [opts, setOpts] = useState({ aspect: "4:5", count: 8, engine: "fast", studioMode: "exact", qa: true, retry: true, keepModel: true, oneSet: false });
+  const [opts, setOpts] = useState({ aspect: "4:5", count: 8, engine: "auto", variants: 4, studioMode: "exact", qa: true, retry: true, keepModel: true, oneSet: false });
   const [castRef, setCastRef] = useState(null);   // { sig, blob, url, own } the model's face and body for every people shot
   const [castBusy, setCastBusy] = useState(false);
   const ownRef = useRef(null);
@@ -74,7 +81,7 @@ export default function Photoshoot() {
     import("@/lib/engine/store").then((m) => m.listProjects().then(setProjects)).catch(() => {});
     try { setAccessCode(localStorage.getItem("ugc-access") || ""); } catch {}
   }, []);
-  useEffect(() => { feedEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [runs.length, analysis.status]);
+  useEffect(() => { document.querySelector(".cscroll")?.scrollTo({ top: 0, behavior: "smooth" }); }, [runs.length, analysis.status]);
 
   const validImage = async (f) => {
     if (!ACCEPT.includes(f.type)) return "Use a JPG, PNG or WebP image.";
@@ -134,13 +141,11 @@ export default function Photoshoot() {
     if (id !== "none") setOn((o) => ({ ...o, model: true }));
   };
 
-  // AI images made today in this browser, per engine (the free allowances reset daily at 00:00 UTC)
-  const [usage, setUsage] = useState({});
-  const today = () => new Date().toISOString().slice(0, 10);
-  useEffect(() => { try { const u = JSON.parse(localStorage.getItem("ugc-usage") || "{}"); setUsage(u.day === today() ? u : { day: today() }); } catch {} }, []);
-  function bumpUsage(engine) {
-    setUsage((u) => { const n = { ...(u.day === today() ? u : { day: today() }) }; n[engine] = (n[engine] || 0) + 1; try { localStorage.setItem("ugc-usage", JSON.stringify(n)); } catch {} return n; });
-  }
+  // credits: the visitor's 5-hour allowance and which free engines are used up (store fed by the AppShell fetch watcher)
+  const credits = view(useCredits());
+  const [tab, setTab] = useState("all");
+  const [adv, setAdv] = useState(false);
+  useEffect(() => { if (credits.ready && !credits.choice(opts.engine).available && opts.engine !== "auto" && opts.engine !== "puter") setOpts((o) => ({ ...o, engine: "auto" })); }, [credits.ready, opts.engine, credits.pools.map((p) => p.state).join()]);
   const castSig = JSON.stringify({ c: cast.cast, a: cast.age, e: cast.ethnicity, l: cast.look, li: cast.light });
   const isPerson = (c) => !["none", "hands"].includes(c);
   const PERSON_UGC = ["mirror_selfie", "influencer", "everyday", "premium_casual", "vanity"];
@@ -151,7 +156,7 @@ export default function Photoshoot() {
     setCastBusy(true);
     try {
       const eng = await import("@/lib/engine/shoot");
-      const out = await eng.makeCast(cast, { engine: opts.engine === "puter" ? "puter" : opts.engine === "fast" ? "fast" : "best", accessCode });
+      const out = await eng.makeCast(cast, { engine: opts.engine, accessCode });
       const ref = { sig: castSig, blob: out.blob, url: URL.createObjectURL(out.blob), own: false, small: await eng.refCopy(out.blob) };
       setCastRef(ref); return ref;
     } finally { setCastBusy(false); }
@@ -185,10 +190,18 @@ export default function Photoshoot() {
         } catch { /* keep first */ }
       }
     }
-    if (out.engine && out.engine !== "browser") bumpUsage(out.engine);
     const item = { id: replaceId || crypto.randomUUID(), shot, ctxRefs: { castRef: ctxExtra.castRef, setRef: ctxExtra.setRef, cast: ctxExtra.cast }, title: shotTitle(shot, ctxExtra.profile), blob: out.blob, url: URL.createObjectURL(out.blob), engine: out.engine, model: out.model,
       prompt: out.prompt, qa, aspect: opts.aspect, selected: true, interpretation: shot.interpretation };
     setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: replaceId ? r.items.map((x) => (x.id === replaceId ? item : x)) : [...r.items, item] })));
+    // ad variants: reframes, grades and copy versions of this AI photo, made in the browser (no AI call)
+    if (!replaceId && ctxExtra.variants > 0 && out.engine !== "browser") {
+      try {
+        const { adVariants } = await import("@/lib/engine/variants");
+        const vs = await adVariants(out.blob, { n: ctxExtra.variants, aspect: opts.aspect, copy: name ? { brand: name, headline: ctxExtra.profile?.features?.[0] || name } : null });
+        const vItems = vs.map((v) => ({ id: crypto.randomUUID(), variant: true, parent: item.id, shot, title: `${item.title} · ${v.label}`, blob: v.blob, url: URL.createObjectURL(v.blob), engine: "variant", model: "browser", prompt: out.prompt, aspect: v.aspect, selected: true }));
+        setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: [...r.items, ...vItems] })));
+      } catch { /* variants are a bonus; the photo itself is already saved */ }
+    }
     return item;
   }
 
@@ -204,7 +217,7 @@ export default function Photoshoot() {
     if (!shots.length) { setError("Turn on at least one shoot style in Run settings."); setBusy(false); return; }
     const runId = crypto.randomUUID();
     const castLabel = (castNow === "none" ? "no model" : CAST.find((c) => c.id === castNow)?.label.toLowerCase()) + (opts.oneSet ? " · one set" : "");
-    setRuns((rs) => [...rs, { id: runId, title: prompt.trim() || "AI-directed photoshoot", meta: `${shots.length} images · ${opts.aspect} · ${castLabel} · ${ENGINES.find((e) => e.value === opts.engine).label}`, items: [], at: Date.now() }]);
+    setRuns((rs) => [...rs, { id: runId, title: prompt.trim() || "AI-directed photoshoot", meta: `${shots.length} photos${opts.variants ? ` + up to ${opts.variants} ad variants each` : ""} · ${opts.aspect} · ${castLabel} · ${ENGINES.find((e) => e.value === opts.engine).label}`, items: [], at: Date.now() }]);
     let quotaHit = false, cref = null, setRef = null;
     if (opts.keepModel && shots.some((sh) => peopleShot(sh, castNow))) {
       setProgress({ text: castRef?.own || castRef?.sig === castSig ? "Using your model" : "Casting your model (same face and body in every shot)", done: 0, total: shots.length });
@@ -216,11 +229,14 @@ export default function Photoshoot() {
       if (quotaHit && !shot.exact) continue;
       setProgress({ text: `${shotTitle(shot, p)}${shot.exact ? " · exact product" : ""}`, done: i, total: shots.length });
       try {
-        const it = await runShot(shot, { profile: p, castRef: cref, setRef, cast: castNow }, runId);
+        const it = await runShot(shot, { profile: p, castRef: cref, setRef, cast: castNow, variants: opts.variants }, runId);
         if (opts.oneSet && !setRef && it?.blob && it.engine !== "browser") { const eng = await import("@/lib/engine/shoot"); setRef = await eng.refCopy(it.blob); }
       }
       catch (e) {
-        if (e.code === "quota" || e.code === "not_configured") {
+        if (e.code === "user_limit") {
+          quotaHit = true;
+          setError(`You have used all your credits for now. They refill${e.resetAt ? ` at ${fmtAt(e.resetAt)}` : " soon"}. Studio shots and ad variants keep working.`);
+        } else if (e.code === "quota" || e.code === "not_configured") {
           quotaHit = true;
           setError(e.code === "quota" ? `Free AI image allowance is used up for now. Studio and front shots still render in your browser. (${e.message})` :
             opts.engine === "puter" ? e.message : "No AI image engine is set up on the server yet. Studio and front shots still work, or switch the engine to Nano Banana.");
@@ -269,54 +285,244 @@ export default function Photoshoot() {
     window.location.href = "/video?from=photoshoot";
   }
 
-  const engineList = status?.photoshoot?.engines || [];
-  const anyServer = engineList.some((e) => e.configured);
   const castInfo = CAST.find((c) => c.id === cast.cast);
-  const plannedCount = profile ? planShots(selection, opts.count, { studioMode: opts.studioMode, backdrops: backs, order: dir?.order, customText: prompt, cast: cast.cast, oneSet: opts.oneSet, setScene: "x" }).length : opts.count;
+  const planOpts = { studioMode: opts.studioMode, backdrops: backs, order: dir?.order, customText: prompt, cast: cast.cast, oneSet: opts.oneSet, setScene: "x" };
+  const planned = profile ? planShots(selection, opts.count, planOpts) : null;
+  const plannedCount = planned ? planned.length : opts.count;
+  const aiCount = planned ? planned.filter((x) => !x.exact).length : prompt.trim() || opts.oneSet ? opts.count : Math.ceil(opts.count * 0.75);
+  const engInfo = ENGINES.find((e) => e.value === opts.engine);
+  const needCast = opts.keepModel && isPerson(cast.cast) && !(castRef && (castRef.own || castRef.sig === castSig));
+  const estCost = engInfo.cost * (aiCount + (needCast ? 1 : 0));
+  const totalOut = plannedCount + (opts.variants ? aiCount * opts.variants : 0);
+  const u = credits.user;
   const empty = !runs.length && analysis.status === "idle";
+  const kindOf = (it) => (it.variant ? "variant" : it.engine === "browser" ? "studio" : "ai");
+  const counts = { all: all.length, ai: all.filter((x) => kindOf(x) === "ai").length, variant: all.filter((x) => kindOf(x) === "variant").length, studio: all.filter((x) => kindOf(x) === "studio").length };
+  const showItem = (it) => it.error || tab === "all" || kindOf(it) === tab;
+  const engineNote = (c) => c.available ? c.note : c.reason === "limit" ? `Your credits refill in ${fmtIn(c.refillAt - Date.now())}` : c.reason === "off" ? "Not set up on this server" : `Used up · refills ${c.refillAt ? `in ${fmtIn(c.refillAt - Date.now())}` : "soon"}`;
 
   return (
-    <div className={`ps ${panel ? "" : "nopanel"}`}>
-      <section className="ps-main">
-        <header className="ps-head">
-          <div className="ps-title"><input className="ghost-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Untitled photoshoot" aria-label="Product name" /></div>
-          <div className="ps-actions">
-            {all.length > 0 && <>
-              <span className="muted small">{chosen.length}/{all.length} selected</span>
-              <button type="button" className="tbtn" data-testid="zip" disabled={!chosen.length} onClick={() => downloadZip(chosen)}>Download ZIP</button>
-              <button type="button" className="tbtn" data-testid="save-project" onClick={saveProject}>{projectId ? "Saved ✓" : "Save"}</button>
-              <button type="button" className="tbtn primary" data-testid="to-video" disabled={!chosen.length} onClick={toVideo}>Make video ad</button>
-            </>}
-            <button type="button" className="tbtn icon" onClick={() => setPanel((p) => !p)} aria-label="Toggle run settings" title="Run settings">⚙</button>
-          </div>
-        </header>
+    <div className="studio2">
+      {/* ---------------- create panel ---------------- */}
+      <aside className="create" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); file ? pickExtras(e.dataTransfer.files) : pickMain(e.dataTransfer.files); }}>
+        <div className="create-scroll">
+          <section className="sec">
+            <div className="sec-t"><span>Product</span>{file && <button type="button" className="linkish" onClick={() => fileRef.current?.click()}>Replace</button>}</div>
+            {file ? (
+              <div className="drop has"><img src={file.url} alt="Product" /><span className="drop-badge">Main photo</span></div>
+            ) : (
+              <button type="button" className="drop" onClick={() => fileRef.current?.click()} data-testid="add-product">
+                <span className="drop-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg></span>
+                <b>Upload product photo</b><span>Drop an image here, or click. JPG, PNG or WebP.</span>
+              </button>
+            )}
+            {file && (
+              <div className="thumbs">
+                {extras.map((x, i) => <span key={x.url} className="thumb"><img src={x.url} alt={`Side ${i + 1}`} /><button type="button" onClick={() => setExtras((e) => e.filter((_, j) => j !== i))} aria-label="Remove">✕</button></span>)}
+                {extras.length < 3 && <button type="button" className="thumb add" onClick={() => extraRef.current?.click()} title="Real photos of other sides make every angle more accurate">+<small>side / back</small></button>}
+              </div>
+            )}
+            <input ref={fileRef} type="file" data-testid="shoot-photo" accept={ACCEPT.join(",")} hidden onChange={(e) => pickMain(e.target.files)} />
+            <input ref={extraRef} type="file" data-testid="shoot-extra" multiple accept={ACCEPT.join(",")} hidden onChange={(e) => pickExtras(e.target.files)} />
+            <input className="field2" value={name} onChange={(e) => setName(e.target.value)} placeholder="Product or brand name" aria-label="Product name" />
+          </section>
 
-        <div className="ps-feed">
+          <section className="sec">
+            <div className="sec-t"><span>Prompt</span><span className="opt">optional</span></div>
+            <div className="promptbox">
+              <textarea data-testid="prompt" rows={3} value={prompt} maxLength={600} onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !busy && file) run(); }}
+                placeholder="Describe a scene, or leave empty and the AI creative director plans the whole shoot" />
+              <div className="promptbar"><span className="muted xsmall">{prompt.length}/600</span>{prompt && <button type="button" className="linkish xsmall" onClick={() => setPrompt("")}>Clear</button>}</div>
+            </div>
+            <div className="ideas2">{IDEAS.map((t) => <button type="button" key={t} onClick={() => setPrompt(t)}>{t}</button>)}</div>
+          </section>
+
+          <section className="sec">
+            <div className="sec-t"><span>Model</span><span className="opt">AI-generated, fictional</span></div>
+            <div className="cast2">
+              {CAST.map((c) => {
+                const dis = c.id === "kid" && kidBlocked;
+                return <button type="button" key={c.id} className={`castc ${cast.cast === c.id ? "on" : ""}`} disabled={dis} title={dis ? "Not available for this product type" : c.hint} onClick={() => pickCast(c.id)} data-testid={`cast-${c.id}`}><Glyph id={c.id} /><span>{c.label}</span></button>;
+              })}
+            </div>
+            {!["none", "hands"].includes(cast.cast) && (
+              <div className="pgrid">
+                {castInfo?.ages?.length > 1 && <label>Age<select className="select" value={cast.age} onChange={(e) => setCast((o) => ({ ...o, age: e.target.value }))}>{castInfo.ages.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+                <label>Ethnicity<select className="select" value={cast.ethnicity} onChange={(e) => setCast((o) => ({ ...o, ethnicity: e.target.value }))}>{ETHNICITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+                {cast.cast !== "kid" && <label>Look<select className="select" value={cast.look} onChange={(e) => setCast((o) => ({ ...o, look: e.target.value }))}>{MODEL_OPTIONS.look.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+                <label>Light<select className="select" value={cast.light} onChange={(e) => setCast((o) => ({ ...o, light: e.target.value }))}>{MODEL_OPTIONS.light.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+              </div>
+            )}
+            {isPerson(cast.cast) && (
+              <div className="castref" data-testid="castref">
+                <label className="switch"><input type="checkbox" checked={opts.keepModel} onChange={(e) => setOpts((o) => ({ ...o, keepModel: e.target.checked }))} /><span className="knob" />Same face and body in every shot</label>
+                {opts.keepModel && (
+                  <div className="castref-row">
+                    <div className="castref-img">{castBusy ? <span className="shimmer">Casting…</span> : castRef && (castRef.own || castRef.sig === castSig) ? <img src={castRef.url} alt="Model reference" onClick={() => setLightbox({ url: castRef.url, title: "Model reference" })} /> : <span className="hint">Made on first run</span>}</div>
+                    <div className="castref-actions">
+                      <button type="button" className="tbtn" disabled={castBusy || busy || !isPerson(cast.cast)} onClick={() => ensureCast(true).catch((e) => setError(e.message))} data-testid="new-face">{castRef ? "New face" : "Cast now"}</button>
+                      <button type="button" className="tbtn" onClick={() => ownRef.current?.click()}>Use my own photo</button>
+                      {castRef?.own && <button type="button" className="linkish small" onClick={() => setCastRef(null)}>Remove my photo</button>}
+                      <input ref={ownRef} type="file" accept={ACCEPT.join(",")} hidden onChange={(e) => useOwnModel(e.target.files)} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="sec">
+            <div className="sec-t"><span>Scene</span></div>
+            <div className="seg2" role="radiogroup" aria-label="Scene">
+              <button type="button" role="radio" aria-checked={!opts.oneSet} className={!opts.oneSet ? "on" : ""} data-testid="scene-mixed" onClick={() => setOpts((o) => ({ ...o, oneSet: false }))}><b>Mixed shoot</b><small>Studio, lifestyle, model, UGC</small></button>
+              <button type="button" role="radio" aria-checked={opts.oneSet} className={opts.oneSet ? "on" : ""} data-testid="scene-set" onClick={() => setOpts((o) => ({ ...o, oneSet: true }))}><b>One set</b><small>Same place, many camera angles</small></button>
+            </div>
+          </section>
+
+          <section className="sec">
+            <div className="sec-t"><span>Aspect ratio</span></div>
+            <div className="chips2" role="radiogroup" aria-label="Aspect">
+              {Object.keys(ASPECTS).map((k) => { const [w, h] = ASPECT_BOX[k] || [16, 16]; return (
+                <button type="button" key={k} role="radio" aria-checked={opts.aspect === k} className={`chip2 ar ${opts.aspect === k ? "on" : ""}`} data-testid={`aspect-${k}`} onClick={() => setOpts((o) => ({ ...o, aspect: k }))}>
+                  <i style={{ width: w, height: h }} />{k}</button>); })}
+            </div>
+          </section>
+
+          <section className="sec">
+            <div className="sec-t"><span>Output</span><span className="opt" data-testid="plan">{plannedCount} photos{opts.variants ? ` + ${aiCount * opts.variants} variants` : ""} = <b>{totalOut}</b> images</span></div>
+            <div className="sub-t">Photos</div>
+            <div className="chips2" role="radiogroup" aria-label="Count">
+              {COUNTS.map((n) => <button type="button" key={n} role="radio" aria-checked={opts.count === n} className={`chip2 ${opts.count === n ? "on" : ""}`} data-testid={`count-${n}`} onClick={() => setOpts((o) => ({ ...o, count: n }))}>{n}</button>)}
+            </div>
+            <div className="sub-t">Ad variants per AI photo <span className="free-tag">free</span></div>
+            <div className="chips2" role="radiogroup" aria-label="Variants">
+              {VARIANTS.map((n) => <button type="button" key={n} role="radio" aria-checked={opts.variants === n} className={`chip2 ${opts.variants === n ? "on" : ""}`} data-testid={`variants-${n}`} onClick={() => setOpts((o) => ({ ...o, variants: n }))}>{n ? `+${n}` : "None"}</button>)}
+            </div>
+            <span className="hint">Feed, story, crops, colour grades and headline versions, made in your browser without credits.</span>
+          </section>
+
+          <section className="sec">
+            <div className="sec-t"><span>Engine</span></div>
+            <div className="engines" role="radiogroup" aria-label="Engine">
+              {ENGINES.map((e) => {
+                const c = credits.ready ? credits.choice(e.value) : { available: true, note: "" };
+                return (
+                  <button type="button" key={e.value} role="radio" aria-checked={opts.engine === e.value} disabled={!c.available} data-testid={`engine-${e.value}`}
+                    className={`eng ${opts.engine === e.value ? "on" : ""} ${c.available ? "" : "dead"}`} onClick={() => setOpts((o) => ({ ...o, engine: e.value }))}>
+                    <span className="eng-main"><b>{e.label}</b>{e.tag && <span className="eng-tag">{e.tag}</span>}<small>{e.sub}</small></span>
+                    <span className="eng-side"><span className="eng-cost">{e.cost ? <><Bolt s={11} />{e.cost}</> : "own"}</span><small>{engineNote(c)}</small></span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="sec">
+            <button type="button" className="adv-t" onClick={() => setAdv((a) => !a)} aria-expanded={adv}><span>Advanced</span><span className="muted small">Shoot plan, colours, quality {adv ? "▴" : "▾"}</span></button>
+            {adv && (
+              <div className="adv">
+                <div className="ptitle">Shoot plan {prompt.trim() && <span className="hint">(your prompt overrides this)</span>}</div>
+                {!profile && <span className="hint">After the first run the AI creative director fills this in for your product.</span>}
+                {GROUPS.map((g) => {
+                  const items = !profile ? [] : g.id === "studio" ? STUDIO.map((x) => [x.id, x.name, x.hint]) : g.id === "angles" ? ANGLES.map((a) => [a.id, a.name, a.known ? "Faithful to your photo" : "AI interpretation"])
+                    : g.id === "lifestyle" ? lifestyleOptions : g.id === "model" ? cat.poses.map((x) => [x[0], x[1], x[2]]) : UGC.map((x) => [x.id, x.name, cat.ugc.includes(x.id) ? "Fits this product" : ""]);
+                  return (
+                    <div key={g.id} className={`grp ${on[g.id] ? "" : "off"}`} data-testid={`group-${g.id}`}>
+                      <label className="switch"><input type="checkbox" checked={on[g.id]} onChange={(e) => setOn((o) => ({ ...o, [g.id]: e.target.checked }))} /><span className="knob" /><b>{g.label}</b><span className="muted xsmall">{g.hint}</span></label>
+                      {on[g.id] && profile && <div className="pills">{items.map(([id, label, hint]) => (
+                        <button type="button" key={id} title={hint} className={`pill ${sel[g.id].includes(id) ? "on" : ""}`} aria-pressed={sel[g.id].includes(id)} onClick={() => toggle(g.id, id)}>{label}</button>))}</div>}
+                    </div>
+                  );
+                })}
+                {profile && on.studio && (
+                  <>
+                    <div className="ptitle">Campaign colours</div>
+                    <div className="swatches">
+                      <button type="button" className={`sw auto ${backdrop === "auto" ? "on" : ""}`} onClick={() => setBackdrop("auto")}>Auto</button>
+                      {BACKDROPS.map((b) => <button type="button" key={b.id} aria-label={b.name} title={b.name} className={`sw ${backdrop === b.id ? "on" : ""}`} style={{ background: b.hex }} onClick={() => setBackdrop(b.id)} />)}
+                    </div>
+                    <span className="hint">{backdrop === "auto" ? backs.map((b) => getBackdrop(b).name).join(", ") : getBackdrop(backdrop).name}</span>
+                    <label className="switch"><input type="checkbox" checked={opts.studioMode === "exact"} onChange={(e) => setOpts((o) => ({ ...o, studioMode: e.target.checked ? "exact" : "ai" }))} /><span className="knob" />Exact product on studio sets</label>
+                  </>
+                )}
+                <div className="ptitle">Quality</div>
+                <label className="switch"><input type="checkbox" checked={opts.qa} onChange={(e) => setOpts((o) => ({ ...o, qa: e.target.checked }))} /><span className="knob" />AI checks each image against your product</label>
+                <label className="switch"><input type="checkbox" checked={opts.retry} disabled={!opts.qa} onChange={(e) => setOpts((o) => ({ ...o, retry: e.target.checked }))} /><span className="knob" />Auto-fix one failed image (costs credits)</label>
+                <label className="small field-l">Access code (if the site has one)<input className="input" value={accessCode} onChange={(e) => { setAccessCode(e.target.value); try { localStorage.setItem("ugc-access", e.target.value); } catch {} }} /></label>
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="gen-bar">
+          {busy ? (
+            <div className="gen-progress">
+              <div className="gp-top"><span className="shimmer">{progress.text || "Working"}</span><button type="button" className="linkish small" onClick={() => { stop.current = true; }}>Stop</button></div>
+              <div className="bar"><div style={{ width: `${progress.total ? Math.max(4, (progress.done / progress.total) * 100) : 8}%` }} /></div>
+            </div>
+          ) : (
+            <div className="gen-meta">
+              <span>{totalOut} images</span>
+              <span className={u && opts.engine !== "puter" && u.left < estCost ? "warn" : ""}>{opts.engine === "puter" ? "Puter account" : <><Bolt s={11} /> ≈ {estCost} of {u ? u.left : "…"} credits</>}</span>
+            </div>
+          )}
+          <button type="button" className="genbtn" data-testid="run" data-state={busy ? "busy" : "idle"} disabled={busy || !file} onClick={run}>
+            {busy ? `Generating ${progress.total ? `${progress.done}/${progress.total}` : "…"}` : <>Generate <kbd>Ctrl ↵</kbd></>}
+          </button>
+          {credits.userOut && opts.engine !== "puter" && <p className="gen-note">Credits used up. AI shots refill in {fmtIn(u.resetAt - Date.now())}; studio shots and ad variants still work.</p>}
+        </div>
+      </aside>
+
+      {/* ---------------- canvas ---------------- */}
+      <section className="canvas">
+        <div className="cbar">
+          <div className="tabs" role="tablist">
+            {[["all", "All"], ["ai", "AI photos"], ["variant", "Ad variants"], ["studio", "Studio"]].map(([id, l]) => (
+              <button type="button" role="tab" key={id} aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)} data-testid={`tab-${id}`}>{l}<span>{counts[id]}</span></button>))}
+          </div>
+          <div className="cbar-actions">
+            {all.length > 0 && <>
+              <span className="muted small">{chosen.length} of {all.length} selected</span>
+              <button type="button" className="linkish small" onClick={() => setRuns((rs) => rs.map((r) => ({ ...r, items: r.items.map((x) => ({ ...x, selected: chosen.length !== all.length })) })))}>{chosen.length === all.length ? "Select none" : "Select all"}</button>
+              <button type="button" className="tbtn" data-testid="zip" disabled={!chosen.length} onClick={() => downloadZip(chosen)}>Download ZIP</button>
+              <button type="button" className="tbtn" data-testid="save-project" onClick={saveProject}>{projectId ? "Saved ✓" : "Save project"}</button>
+              <button type="button" className="tbtn accent" data-testid="to-video" disabled={!chosen.length} onClick={toVideo}>Make video ad →</button>
+            </>}
+          </div>
+        </div>
+
+        {error && <div className="toast2" data-testid="shoot-error">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss">✕</button></div>}
+
+        <div className="cscroll">
           {empty && (
-            <div className="hero">
-              <div className="hero-copy">
-                <h1>Turn one product photo into a <span className="grad">full photoshoot</span></h1>
-                <p>Studio sets with your exact product, AI models of any kind, lifestyle scenes and UGC, planned by an AI creative director. Free.</p>
-                <div className="ideas">{IDEAS.map((t) => <button type="button" key={t} onClick={() => setPrompt(t)}>{t}</button>)}</div>
+            <div className="hero2">
+              <div className="hero2-copy">
+                <span className="eyebrow">Free AI product photoshoot</span>
+                <h1>One product photo.<br /><em>A whole campaign.</em></h1>
+                <p>Studio sets with your exact product, AI models of any age, lifestyle scenes, UGC and ready-to-post ad variants. Planned by an AI creative director.</p>
+                <div className="hero2-steps"><span><b>1</b>Upload</span><span><b>2</b>Pick a model</span><span><b>3</b>Generate</span></div>
+                <div className="hero2-cta"><button type="button" className="genbtn sm" onClick={() => fileRef.current?.click()}>Upload a product photo</button><a href="#pricing" className="linkish">See plans</a></div>
               </div>
-              <div className="showcase">
-                {SHOWCASE.map((s, i) => <div key={s.t} className={`sc sc${i}`} style={{ background: s.g }}><b>{s.t}</b><span>{s.d}</span></div>)}
-              </div>
+              <HeroMosaic />
             </div>
           )}
 
           {projects.length > 0 && empty && (
-            <div className="recent"><div className="side-label">Recent projects</div>
-              <div className="recent-row">{projects.slice(0, 6).map((p) => (
-                <div key={p.id} className="recent-card"><button type="button" onClick={() => loadProject(p)} className="proj-open">{p.images?.[0] && <img src={URL.createObjectURL(p.images[0].blob)} alt="" />}<span>{p.name}</span></button>
-                  <button type="button" className="x" onClick={() => removeProject(p.id)} aria-label={`Delete ${p.name}`}>✕</button></div>))}
+            <div className="recent"><div className="cap-t">Recent projects</div>
+              <div className="recent-row">{projects.slice(0, 8).map((x) => (
+                <div key={x.id} className="recent-card"><button type="button" onClick={() => loadProject(x)} className="proj-open">{x.images?.[0] && <img src={URL.createObjectURL(x.images[0].blob)} alt="" />}<span>{x.name}</span><small>{x.images?.length || 0} images</small></button>
+                  <button type="button" className="x" onClick={() => removeProject(x.id)} aria-label={`Delete ${x.name}`}>✕</button></div>))}
               </div>
             </div>
           )}
 
+          {empty && <LooksGallery onPick={(l) => { setPrompt(`${l.t}, ${l.g.toLowerCase()} style photo`); document.querySelector(".create-scroll")?.scrollTo({ top: 0, behavior: "smooth" }); }} />}
+          {empty && <Pricing onStart={() => fileRef.current?.click()} />}
+
           {analysis.status !== "idle" && (
-            <div className="msg" data-testid="profile">
-              <div className="msg-head"><Spark /><b>Product analysis</b>{analysis.status === "busy" ? <span className="shimmer">Looking at your product…</span> :
+            <div className="brief" data-testid="profile">
+              <div className="msg-head"><Spark /><b>Creative brief</b>{analysis.status === "busy" ? <span className="shimmer">Studying your product…</span> :
                 <span className="muted small">{analysis.source === "keywords" ? "basic (no vision AI available)" : `by ${analysis.source}`}</span>}</div>
               {profile && (
                 <div className="msg-body">
@@ -333,9 +539,9 @@ export default function Photoshoot() {
                     <div className="edit-grid">
                       <label>Category<select className="select" data-testid="category" value={profile.category} onChange={(e) => applyProfile({ ...profile, category: e.target.value }, true)}>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
                       <label>Product type<input className="input" value={profile.product_type} onChange={(e) => setProfile({ ...profile, product_type: e.target.value })} /></label>
-                      <label className="wide">Printed text to keep exactly (separate with |)<input className="input" data-testid="visible-text" value={profile.visible_text.join(" | ")} onChange={(e) => setProfile({ ...profile, visible_text: e.target.value.split("|").map((s) => s.trim()).filter(Boolean) })} /></label>
-                      <label>Colours<input className="input" value={profile.colors.map((c) => c.name).join(", ")} onChange={(e) => setProfile({ ...profile, colors: e.target.value.split(",").map((s) => ({ name: s.trim(), hex: "" })).filter((c) => c.name) })} /></label>
-                      <label>Materials<input className="input" value={profile.materials.join(", ")} onChange={(e) => setProfile({ ...profile, materials: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} /></label>
+                      <label className="wide">Printed text to keep exactly (separate with |)<input className="input" data-testid="visible-text" value={profile.visible_text.join(" | ")} onChange={(e) => setProfile({ ...profile, visible_text: e.target.value.split("|").map((x) => x.trim()).filter(Boolean) })} /></label>
+                      <label>Colours<input className="input" value={profile.colors.map((c) => c.name).join(", ")} onChange={(e) => setProfile({ ...profile, colors: e.target.value.split(",").map((x) => ({ name: x.trim(), hex: "" })).filter((c) => c.name) })} /></label>
+                      <label>Materials<input className="input" value={profile.materials.join(", ")} onChange={(e) => setProfile({ ...profile, materials: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} /></label>
                       <label className="wide">Notes for the AI<input className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Who it is for, what makes it special" /></label>
                     </div>
                   )}
@@ -344,162 +550,48 @@ export default function Photoshoot() {
             </div>
           )}
 
-          {runs.map((r) => (
+          {[...runs].reverse().map((r) => (
             <div key={r.id} className="run" data-testid="run-block">
-              <div className="run-head"><div><b>{r.title}</b><div className="muted small">{r.meta}</div></div></div>
-              <div className="grid">
-                {r.items.map((it, i) => it.error ? (
+              <div className="run-head"><div><b>{r.title}</b><div className="muted small">{r.meta}</div></div><span className="muted xsmall">{new Date(r.at || Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div>
+              <div className="masonry">
+                {busy && r === runs[runs.length - 1] && progress.total > 0 && (tab === "all" || tab === "ai") && Array.from({ length: Math.max(0, Math.min(3, progress.total - progress.done)) }).map((_, i) => (
+                  <div key={`sk${i}`} className="tile skel" style={{ aspectRatio: opts.aspect.replace(":", "/") }}>{i === 0 && <span>{progress.text}</span>}</div>
+                ))}
+                {r.items.map((it, i) => !showItem(it) ? null : it.error ? (
                   <div key={it.id} className="tile err" style={{ aspectRatio: it.aspect.replace(":", "/") }}><span>{it.title}</span><small>{it.error}</small></div>
                 ) : (
                   <figure key={it.id} className={`tile ${it.selected ? "sel" : ""}`} data-testid="shot">
                     <div className="tile-img" style={{ aspectRatio: it.aspect.replace(":", "/") }}>
-                      <img src={it.url} alt={it.title} onClick={() => setLightbox(it)} />
+                      <img src={it.url} alt={it.title} loading="lazy" onClick={() => setLightbox(it)} />
                       <button type="button" className={`pick ${it.selected ? "on" : ""}`} onClick={() => setSelected(it.id)} aria-label="Select">{it.selected ? "✓" : ""}</button>
-                      {it.interpretation && <span className="tag tl">AI interpretation</span>}
+                      <span className={`kind k-${kindOf(it)}`}>{kindOf(it) === "studio" ? "Exact" : kindOf(it) === "variant" ? "Variant" : "AI"}</span>
+                      {it.interpretation && <span className="tag tl2">AI interpretation</span>}
                       <div className="tile-bar">
                         <button type="button" onClick={() => download(it.blob, fname(it, i))} title="Download">↓</button>
-                        <button type="button" disabled={busy} onClick={() => regenerate(r.id, it)} title="Regenerate">↻</button>
-                        <button type="button" disabled={busy} onClick={() => setEditing({ runId: r.id, id: it.id, prompt: it.prompt || buildPrompt({ ...it.shot, exact: false }, profile, { refsCount: 1 + extras.length, modelOpts: cast }) })} title="Edit prompt">✎</button>
+                        {!it.variant && <button type="button" disabled={busy} onClick={() => regenerate(r.id, it)} title="Regenerate">↻</button>}
+                        {!it.variant && <button type="button" disabled={busy} onClick={() => setEditing({ runId: r.id, id: it.id, prompt: it.prompt || buildPrompt({ ...it.shot, exact: false }, profile, { refsCount: 1 + extras.length, modelOpts: cast }) })} title="Edit prompt">✎</button>}
                       </div>
                     </div>
                     <figcaption><b>{it.title}</b>
                       <span className="chips">
-                        <span className="chip">{it.engine === "browser" ? "Exact product" : it.engine}</span>
+                        <span className="chip">{it.engine === "browser" ? "Exact product" : it.variant ? "Ad variant" : it.engine}</span>
                         {it.qa && <span className={`chip ${it.qa.verdict === "pass" ? "ok" : it.qa.verdict === "fail" ? "bad" : ""}`} title={(it.qa.defects || []).join(", ")}>QA {it.qa.product_match}/10</span>}
                       </span>
                     </figcaption>
                     {editing?.id === it.id && (
                       <div className="edit-box">
                         <textarea className="textarea" rows={6} value={editing.prompt} onChange={(e) => setEditing({ ...editing, prompt: e.target.value })} />
-                        <div className="row-btns"><button type="button" className="tbtn primary" disabled={busy} onClick={() => regenerate(editing.runId, it, editing.prompt)}>Generate with this prompt</button><button type="button" className="tbtn" onClick={() => setEditing(null)}>Cancel</button></div>
+                        <div className="row-btns"><button type="button" className="tbtn accent" disabled={busy} onClick={() => regenerate(editing.runId, it, editing.prompt)}>Generate with this prompt</button><button type="button" className="tbtn" onClick={() => setEditing(null)}>Cancel</button></div>
                       </div>
                     )}
                   </figure>
-                ))}
-                {busy && r === runs[runs.length - 1] && progress.total > 0 && Array.from({ length: Math.max(0, progress.total - r.items.length) }).slice(0, 4).map((_, i) => (
-                  <div key={`sk${i}`} className="tile skel" style={{ aspectRatio: opts.aspect.replace(":", "/") }}>{i === 0 && <span>{progress.text}</span>}</div>
                 ))}
               </div>
             </div>
           ))}
           <div ref={feedEnd} />
         </div>
-
-        <div className="composer-wrap">
-          {error && <div className="toast" data-testid="shoot-error">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss">✕</button></div>}
-          {busy && <div className="progress"><div style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 15}%` }} /><span>{progress.text}{progress.total ? ` · ${progress.done}/${progress.total}` : ""}</span>
-            <button type="button" className="linkish small" onClick={() => { stop.current = true; }}>Stop</button></div>}
-          <div className="composer" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); file ? pickExtras(e.dataTransfer.files) : pickMain(e.dataTransfer.files); }}>
-            <div className="attach-row">
-              {file ? <span className="att main"><img src={file.url} alt="Product" /><span className="att-l">Product</span><button type="button" onClick={() => fileRef.current?.click()} aria-label="Change product photo">↺</button></span>
-                : <button type="button" className="att add big" onClick={() => fileRef.current?.click()} data-testid="add-product">+ Add product photo</button>}
-              {extras.map((x, i) => <span key={x.url} className="att"><img src={x.url} alt="" /><button type="button" onClick={() => setExtras((e) => e.filter((_, j) => j !== i))} aria-label="Remove">✕</button></span>)}
-              {file && extras.length < 3 && <button type="button" className="att add" onClick={() => extraRef.current?.click()} title="Real photos of other sides make every angle more accurate">+ side / back</button>}
-            </div>
-            <input ref={fileRef} type="file" data-testid="shoot-photo" accept={ACCEPT.join(",")} hidden onChange={(e) => pickMain(e.target.files)} />
-            <input ref={extraRef} type="file" data-testid="shoot-extra" multiple accept={ACCEPT.join(",")} hidden onChange={(e) => pickExtras(e.target.files)} />
-            <textarea className="prompt" data-testid="prompt" rows={1} value={prompt} onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !busy) run(); }}
-              placeholder="Describe a shot, or leave empty for an AI-directed shoot" />
-            <div className="composer-bar">
-              <button type="button" className="pillbtn" onClick={() => setPanel(true)}><Glyph id={cast.cast} />{castInfo?.label}{castInfo?.ages && cast.cast !== "kid" ? ` · ${cast.age}` : ""}</button>
-              <select className="pillsel" aria-label="Scene" value={opts.oneSet ? "set" : "mixed"} onChange={(e) => setOpts((o) => ({ ...o, oneSet: e.target.value === "set" }))}>
-                <option value="mixed">Mixed shoot</option><option value="set">One set, many angles</option></select>
-              <select className="pillsel" aria-label="Aspect" value={opts.aspect} onChange={(e) => setOpts((o) => ({ ...o, aspect: e.target.value }))}>{Object.entries(ASPECTS).map(([k, a]) => <option key={k} value={k}>{a.label}</option>)}</select>
-              <select className="pillsel" aria-label="Count" value={opts.count} onChange={(e) => setOpts((o) => ({ ...o, count: Number(e.target.value) }))}>{COUNTS.map((n) => <option key={n} value={n}>{n} images</option>)}</select>
-              <select className="pillsel" aria-label="Engine" value={opts.engine} onChange={(e) => setOpts((o) => ({ ...o, engine: e.target.value }))}>{ENGINES.map((e) => <option key={e.value} value={e.value}>{e.label}</option>)}</select>
-              <span className="grow" />
-              <button type="button" className="runbtn" data-testid="run" disabled={busy || !file} onClick={run}>{busy ? "Working…" : <>Run <kbd>Ctrl ↵</kbd></>}</button>
-            </div>
-          </div>
-          {!anyServer && status && opts.engine !== "puter" && <p className="foot-note">No server image engine is set up, so only studio and front shots render. Add Cloudflare or Hugging Face keys, or choose Nano Banana.</p>}
-        </div>
       </section>
-
-      {panel && (
-        <aside className="ps-panel">
-          <div className="panel-head"><b>Run settings</b><button type="button" className="icon-btn" onClick={() => setPanel(false)} aria-label="Close settings">✕</button></div>
-
-          <div className="pblock">
-            <div className="ptitle">Cast</div>
-            <div className="cast">
-              {CAST.map((c) => {
-                const dis = c.id === "kid" && kidBlocked;
-                return <button type="button" key={c.id} className={`castc ${cast.cast === c.id ? "on" : ""}`} disabled={dis} title={dis ? "Not available for this product type" : c.hint} onClick={() => pickCast(c.id)} data-testid={`cast-${c.id}`}><Glyph id={c.id} /><span>{c.label}</span></button>;
-              })}
-            </div>
-            <span className="hint">{castInfo?.hint}. All models are AI-generated, fictional people.</span>
-            {!["none", "hands"].includes(cast.cast) && (
-              <div className="pgrid">
-                {castInfo?.ages?.length > 1 && <label>Age<select className="select" value={cast.age} onChange={(e) => setCast((o) => ({ ...o, age: e.target.value }))}>{castInfo.ages.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
-                <label>Ethnicity<select className="select" value={cast.ethnicity} onChange={(e) => setCast((o) => ({ ...o, ethnicity: e.target.value }))}>{ETHNICITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-                {cast.cast !== "kid" && <label>Look<select className="select" value={cast.look} onChange={(e) => setCast((o) => ({ ...o, look: e.target.value }))}>{MODEL_OPTIONS.look.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
-                <label>Light<select className="select" value={cast.light} onChange={(e) => setCast((o) => ({ ...o, light: e.target.value }))}>{MODEL_OPTIONS.light.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-              </div>
-            )}
-            {isPerson(cast.cast) && (
-              <div className="castref" data-testid="castref">
-                <label className="switch"><input type="checkbox" checked={opts.keepModel} onChange={(e) => setOpts((o) => ({ ...o, keepModel: e.target.checked }))} /><span className="knob" />Same model in every shot</label>
-                {opts.keepModel && (
-                  <div className="castref-row">
-                    <div className="castref-img">{castBusy ? <span className="shimmer">Casting…</span> : castRef && (castRef.own || castRef.sig === castSig) ? <img src={castRef.url} alt="Model reference" onClick={() => setLightbox({ url: castRef.url, title: "Model reference" })} /> : <span className="hint">Created on first run</span>}</div>
-                    <div className="castref-actions">
-                      <button type="button" className="tbtn" disabled={castBusy || busy || !isPerson(cast.cast)} onClick={() => ensureCast(true).catch((e) => setError(e.message))} data-testid="new-face">{castRef ? "New face" : "Create model now"}</button>
-                      <button type="button" className="tbtn" onClick={() => ownRef.current?.click()}>Use my own model photo</button>
-                      {castRef?.own && <button type="button" className="linkish small" onClick={() => setCastRef(null)}>Remove my photo</button>}
-                      <input ref={ownRef} type="file" accept={ACCEPT.join(",")} hidden onChange={(e) => useOwnModel(e.target.files)} />
-                      <span className="hint">The face, hair, body and height stay the same across the whole shoot.</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="pblock">
-            <div className="ptitle">Shoot plan {prompt.trim() && <span className="hint">(your prompt overrides this)</span>}</div>
-            {!profile && <span className="hint">Run once and the AI creative director fills this in for your product.</span>}
-            {GROUPS.map((g) => {
-              const items = !profile ? [] : g.id === "studio" ? STUDIO.map((s) => [s.id, s.name, s.hint]) : g.id === "angles" ? ANGLES.map((a) => [a.id, a.name, a.known ? "Faithful to your photo" : "AI interpretation"])
-                : g.id === "lifestyle" ? lifestyleOptions : g.id === "model" ? cat.poses.map((p) => [p[0], p[1], p[2]]) : UGC.map((u) => [u.id, u.name, cat.ugc.includes(u.id) ? "Fits this product" : ""]);
-              return (
-                <div key={g.id} className={`grp ${on[g.id] ? "" : "off"}`} data-testid={`group-${g.id}`}>
-                  <label className="switch"><input type="checkbox" checked={on[g.id]} onChange={(e) => setOn((o) => ({ ...o, [g.id]: e.target.checked }))} /><span className="knob" /><b>{g.label}</b></label>
-                  {on[g.id] && profile && <div className="pills">{items.map(([id, label, hint]) => (
-                    <button type="button" key={id} title={hint} className={`pill ${sel[g.id].includes(id) ? "on" : ""}`} aria-pressed={sel[g.id].includes(id)} onClick={() => toggle(g.id, id)}>{label}</button>))}</div>}
-                </div>
-              );
-            })}
-            {profile && on.studio && (
-              <>
-                <div className="ptitle sm">Campaign colours</div>
-                <div className="swatches">
-                  <button type="button" className={`sw auto ${backdrop === "auto" ? "on" : ""}`} onClick={() => setBackdrop("auto")}>Auto</button>
-                  {BACKDROPS.map((b) => <button type="button" key={b.id} aria-label={b.name} title={b.name} className={`sw ${backdrop === b.id ? "on" : ""}`} style={{ background: b.hex }} onClick={() => setBackdrop(b.id)} />)}
-                </div>
-                <span className="hint">{backdrop === "auto" ? backs.map((b) => getBackdrop(b).name).join(", ") : getBackdrop(backdrop).name}</span>
-                <label className="switch" style={{ marginTop: 8 }}><input type="checkbox" checked={opts.studioMode === "exact"} onChange={(e) => setOpts((o) => ({ ...o, studioMode: e.target.checked ? "exact" : "ai" }))} /><span className="knob" />Exact product on studio sets</label>
-              </>
-            )}
-            {profile && <div className="hint" data-testid="plan">{plannedCount} images planned</div>}
-          </div>
-
-          <div className="pblock">
-            <div className="ptitle">Quality</div>
-            <label className="switch"><input type="checkbox" checked={opts.qa} onChange={(e) => setOpts((o) => ({ ...o, qa: e.target.checked }))} /><span className="knob" />AI checks each image against your product</label>
-            <label className="switch"><input type="checkbox" checked={opts.retry} disabled={!opts.qa} onChange={(e) => setOpts((o) => ({ ...o, retry: e.target.checked }))} /><span className="knob" />Auto-fix one failed image</label>
-          </div>
-
-          <div className="pblock">
-            <div className="ptitle">Engine</div>
-            <span className="hint">{ENGINES.find((e) => e.value === opts.engine).hint}.</span>
-            {engineList.map((e) => <div key={e.id} className="srow" title={e.licence}><span className={`sdot ${e.configured ? "on" : ""}`} />{e.label} <span className="muted small">{usage[e.id] ? `${usage[e.id]} today · ` : ""}{e.daily}</span></div>)}
-            <span className="hint">Free allowances reset every day at 5:00 AM Pakistan time (00:00 UTC). Studio and front shots never use them.</span>
-            {opts.engine === "puter" && <span className="hint">A Puter sign-in opens the first time; usage counts against that Puter account.</span>}
-            <label className="small" style={{ display: "block", marginTop: 10 }}>Access code (if set)<input className="input" value={accessCode} onChange={(e) => { setAccessCode(e.target.value); try { localStorage.setItem("ugc-access", e.target.value); } catch {} }} /></label>
-          </div>
-        </aside>
-      )}
 
       {lightbox && (
         <div className="lightbox" onClick={() => setLightbox(null)} role="dialog" aria-label={lightbox.title}>

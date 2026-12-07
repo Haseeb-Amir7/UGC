@@ -1,4 +1,5 @@
 import { env, checkAccess } from "@/lib/server/env";
+import { userWindow, limitResponse, chargeCookie, limitHeaders, ENGINE_COST } from "@/lib/server/credits";
 import { ANGLE_LIST, anglePrompt } from "@/lib/shared/angles";
 
 export const runtime = "nodejs";
@@ -11,6 +12,9 @@ const MODEL = process.env.CLOUDFLARE_VIEW_MODEL || "@cf/black-forest-labs/flux-2
 export async function POST(req) {
   const denied = checkAccess(req);
   if (denied) return denied;
+  const win = userWindow(req);
+  const over = limitResponse(win);
+  if (over) return over;
   if (!env.CLOUDFLARE_ACCOUNT_ID || !env.CLOUDFLARE_API_TOKEN) return Response.json({ error: "not configured", code: "not_configured" }, { status: 501 });
   const form = await req.formData().catch(() => null);
   const image = form?.get("image");
@@ -37,7 +41,8 @@ export async function POST(req) {
       if (!img) return Response.json({ error: "no image in response", code: "error" }, { status: 502 });
       bytes = img.startsWith("http") ? Buffer.from(await (await fetch(img)).arrayBuffer()) : Buffer.from(img.replace(/^data:image\/\w+;base64,/, ""), "base64");
     }
-    return new Response(bytes, { headers: { "Content-Type": "image/png", "X-View-Model": `cloudflare:${MODEL}` } });
+    const st = chargeCookie(win, ENGINE_COST.view);
+    return new Response(bytes, { headers: { "Set-Cookie": st.cookie, ...limitHeaders(st), "Content-Type": "image/png", "X-View-Model": `cloudflare:${MODEL}` } });
   } catch (e) {
     return Response.json({ error: String(e.message || e), code: "error" }, { status: 502 });
   }

@@ -1,5 +1,6 @@
 import { checkAccess } from "@/lib/server/env";
 import { generateImage, engineStatus } from "@/lib/server/images";
+import { userWindow, limitResponse, chargeCookie, limitHeaders, ENGINE_COST } from "@/lib/server/credits";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -25,14 +26,21 @@ export async function POST(req) {
     refs.push(new Blob([await f.arrayBuffer()], { type: f.type }));
   }
   const kind = String(form.get("kind") || "shot");
+  const win = userWindow(req);
+  const over = limitResponse(win);
+  if (over) return over;
   if (!refs.length && kind !== "cast") return Response.json({ error: "at least one product reference (ref_0) is required" }, { status: 400 });
   // a casting photo has no reference image, so it goes to the text-to-image engines (9B first for faces)
-  const engine = kind === "cast" ? (String(form.get("engine")) === "fast" ? "cast_fast" : "cast") : String(form.get("engine") || "best");
+  const asked = String(form.get("engine") || "auto");
+  const engine = kind === "cast" ? ({ fast: "cast_fast", auto: "cast_auto" }[asked] || (asked === "best" ? "cast" : asked)) : asked;
+  const oidc = req.headers.get("x-vercel-oidc-token") || undefined;
   try {
-    const out = await generateImage({ prompt, width, height, seed: Number(form.get("seed")) || 1, refs }, engine);
-    return new Response(out.bytes, { headers: { "Content-Type": "image/png", "X-Engine": out.engine, "X-Model": out.model, "X-Tried": JSON.stringify(out.tried) } });
+    const out = await generateImage({ prompt, width, height, seed: Number(form.get("seed")) || 1, refs, oidc }, engine);
+    const st = chargeCookie(win, ENGINE_COST[out.engine] ?? 1);
+    return new Response(out.bytes, { headers: { "Content-Type": "image/png", "X-Engine": out.engine, "X-Model": out.model, "X-Tried": JSON.stringify(out.tried),
+      "X-Cost": String(ENGINE_COST[out.engine] ?? 1), "Set-Cookie": st.cookie, ...limitHeaders(st) } });
   } catch (e) {
     const status = e.code === "bad_request" ? 400 : e.code === "not_configured" ? 501 : e.code === "quota" ? 429 : 502;
-    return Response.json({ error: e.message, code: e.code, tried: e.tried }, { status });
+    return Response.json({ error: e.message, code: e.code, tried: e.tried }, { status, headers: limitHeaders(win) });
   }
 }
