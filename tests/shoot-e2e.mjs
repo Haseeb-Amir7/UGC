@@ -22,18 +22,23 @@ for (const c of cases) {
   const cdp = await page.createCDPSession(); await cdp.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: dl });
   try {
     await page.setViewport({ width: 1440, height: 900 });
-    await page.goto(`${BASE}/`, { waitUntil: "networkidle0" });
+    await page.goto(`${BASE}/studio`, { waitUntil: "networkidle0" });
     if (c.shotEmpty) await page.screenshot({ path: path.join(OUT, `${c.id}_ui_empty.png`) });
     await (await page.$('input[data-testid="shoot-photo"]')).uploadFile(path.join(FIX, c.photo));
     if (c.extras) await (await page.$('input[data-testid="shoot-extra"]')).uploadFile(...c.extras.map((f) => path.join(FIX, f)));
-    if (c.name) { await page.$eval('[aria-label="Product name"]', (e) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(e, ""); e.dispatchEvent(new Event("input", { bubbles: true })); }); await page.type('[aria-label="Product name"]', c.name); }
+    if (c.name) { await page.click('[data-testid="open-settings"]'); await new Promise((r) => setTimeout(r, 300)); await page.$eval('[aria-label="Product name"]', (e) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(e, ""); e.dispatchEvent(new Event("input", { bubbles: true })); }); await page.type('[aria-label="Product name"]', c.name); await page.click(".scrim"); await new Promise((r) => setTimeout(r, 300)); }
     if (c.prompt) await page.type('[data-testid="prompt"]', c.prompt);
-    const pick = async (group, value) => { await page.waitForSelector(`[data-testid="${group}-${value}"]`); await page.click(`[data-testid="${group}-${value}"]`); };
+    const POP = { aspect: "aspect", count: "count", engine: "engine", variants: "variants", scene: "scene", cast: "cast" };
+    const pick = async (group, value) => {
+      if (!(await page.$(`[data-testid="${group}-${value}"]`))) await page.click(`[data-testid="pop-${POP[group]}"]`);
+      await page.waitForSelector(`[data-testid="${group}-${value}"]`); await page.click(`[data-testid="${group}-${value}"]`);
+      await page.keyboard.press("Escape"); await new Promise((r) => setTimeout(r, 150));
+    };
     if (c.aspect) await pick("aspect", c.aspect);
     if (c.count) await pick("count", c.count);
     if (c.engine) await pick("engine", c.engine);
     if (c.variants !== undefined) await pick("variants", c.variants);
-    if (c.cast) await page.click(`[data-testid="cast-${c.cast}"]`);
+    if (c.cast) await pick("cast", c.cast);
     if (c.scene) await pick("scene", c.scene);
     await page.waitForFunction(() => !document.querySelector('[data-testid="run"]').disabled);
     await page.click('[data-testid="run"]');
@@ -50,8 +55,10 @@ for (const c of cases) {
     if (c.shotDone) await page.screenshot({ path: path.join(OUT, `${c.id}_ui_done.png`) });
     if (c.shotCredits) { await page.click('[data-testid="credits"]'); await page.waitForSelector('[data-testid="credits-panel"]'); await new Promise((r) => setTimeout(r, 400));
       console.log(`[${c.id}] credits: ${await page.$eval('[data-testid="credits-left"]', (e) => e.textContent)} left | pools: ${await page.$$eval('.pool', (els) => els.map((e) => e.className.replace("pool ", "") + ":" + e.querySelector(".pool-num").textContent).join(", "))}`);
+      await page.click('[data-testid="credits"]'); await page.click('[data-testid="pop-engine"]'); await new Promise((r) => setTimeout(r, 300));
       console.log(`[${c.id}] engines: ${await page.$$eval('.eng', (els) => els.map((e) => `${e.dataset.testid.slice(7)}${e.disabled ? "(grey: " + e.querySelector(".eng-side small").textContent + ")" : ""}`).join(", "))}`);
-      await page.screenshot({ path: path.join(OUT, `${c.id}_ui_credits.png`) }); await page.click('[data-testid="credits"]'); }
+      await page.screenshot({ path: path.join(OUT, `${c.id}_ui_engines.png`) }); await page.keyboard.press("Escape");
+      await page.click('[data-testid="credits"]'); await page.waitForSelector('[data-testid="credits-panel"]'); await page.screenshot({ path: path.join(OUT, `${c.id}_ui_credits.png`) }); await page.click('[data-testid="credits"]'); }
     const shots = await page.$$eval('[data-testid="shot"]', (els) => els.map((e) => ({ title: e.querySelector("figcaption b").textContent, chips: [...e.querySelectorAll(".chip")].map((x) => x.textContent), ai: Boolean(e.querySelector(".tag.tl")) })));
     const err = await page.evaluate(() => document.querySelector('[data-testid="shoot-error"]')?.textContent);
     if (err) console.log(`[${c.id}] message: ${err}`);

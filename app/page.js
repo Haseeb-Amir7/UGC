@@ -1,4 +1,4 @@
-import Photoshoot from "@/components/Photoshoot";
+import Home from "@/components/Home";
 
-export const metadata = { title: "Photoshoot · UGC Studio" };
-export default function Page() { return <Photoshoot />; }
+export const metadata = { title: "UGC Studio · Free AI product photoshoots and UGC ads" };
+export default function Page() { return <Home />; }

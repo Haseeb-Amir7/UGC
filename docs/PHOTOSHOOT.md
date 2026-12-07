@@ -96,3 +96,11 @@ could not be reached from the build sandbox: output quality must be checked with
 - Home hero and a "Looks you can shoot" gallery use free-licence Pexels photos (loaded from the Pexels CDN, credited on the page). "Use this look" fills the prompt.
 - Pricing section on the home page and at `/pricing`: Free (live, matches the real limits), Pro and Max shown as "Coming soon" with no checkout. Monthly/yearly toggle.
 - Photo URLs were checked to load in Chrome; layout was checked with stand-in images because the build sandbox cannot reach Pexels.
+
+## v14: real landing page, light theme, prompt-first studio
+
+- `/` is now a marketing landing page (components/Home.js): floating pill nav, hero with one composer (product photo + prompt + model + format, "Generate free"), photo marquee, feature bento, how it works, examples gallery, comparison table, pricing, FAQ, closing CTA, footer.
+- The composer hands product, prompt, model and format to `/studio` through IndexedDB (`setHandoff(..., "start")`); the studio loads them and starts the shoot automatically.
+- `/studio` (was `/`) is prompt-first: results canvas in the middle, a docked composer at the bottom (product, prompt, Generate) with chip popovers for Model, Scene, Format, Photos, Variants and Engine, and a "More" drawer for name, notes, shoot plan, colours, quality and access code. `/photoshoot` redirects to `/studio`.
+- App shell is a light top bar with Photoshoot / Video ads / Pricing tabs and the credits pill. Whole app moved to a light theme (off-white, black pill buttons, lime highlights).
+- Tested with mocks: home composer → studio auto-run, full shoot with variants/ZIP/save/reload, regenerate and edit prompt, 5-hour limit greying, photoshoot → video MP4 handoff, mobile layouts.

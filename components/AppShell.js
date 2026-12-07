@@ -4,15 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { installFetchWatcher, refreshCredits, useCredits, view, fmtIn, fmtAt } from "@/lib/engine/credits";
 
 const NAV = [
-  { href: "/", label: "Photoshoot", icon: "M4 7h3l2-2h6l2 2h3v12H4z M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" },
-  { href: "/video", label: "Video ads", icon: "M4 6h12v12H4z M16 10l4-2v8l-4-2z" },
-  { href: "/pricing", label: "Pricing", icon: "M4 12l8-8h7v7l-8 8z M15.5 8.5h.01" },
+  { href: "/studio", label: "Photoshoot" },
+  { href: "/video", label: "Video ads" },
+  { href: "/pricing", label: "Pricing" },
 ];
-const TITLES = { "/": "AI Photoshoot", "/video": "Video ads", "/pricing": "Pricing" };
 
-function Icon({ d, s = 20 }) {
-  return <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={d} /></svg>;
-}
 export function Bolt({ s = 14 }) { return <svg viewBox="0 0 24 24" width={s} height={s} aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z" fill="currentColor" /></svg>; }
 
 function Ring({ pct }) {
@@ -67,26 +63,22 @@ export default function AppShell({ children }) {
   }, [open]);
   const v = { ...view(s, now), windowHours: s.data?.user?.windowHours };
   const u = v.user;
+  if (path === "/") return children;
   return (
     <div className="shell">
-      <aside className="rail">
-        <a href="/" className="logo" aria-label="UGC Studio home"><span className="logo-mark" /></a>
-        <nav className="rail-nav">
-          {NAV.map((n) => <a key={n.href} href={n.href} className={path === n.href ? "active" : ""}><Icon d={n.icon} /><span>{n.label}</span></a>)}
-        </nav>
-      </aside>
-      <div className="shell-main">
-        <header className="topbar2">
-          <div className="crumb"><span className="brandname">UGC Studio</span><span className="sep">/</span><b>{TITLES[path] || ""}</b></div>
-          <div className="top-right" ref={pop}>
-            <button type="button" className={`credits ${v.userOut ? "out" : ""}`} onClick={() => { setOpen((o) => !o); refreshCredits(); }} data-testid="credits" aria-expanded={open}>
-              <Ring pct={u ? u.left / u.limit : 1} /><Bolt /><b>{u ? u.left : "…"}</b><span className="muted">{u?.left <= 0 && u.resetAt ? `refills in ${fmtIn(u.resetAt - now)}` : "credits"}</span>
-            </button>
-            {open && <CreditsPanel v={v} now={now} onClose={() => setOpen(false)} />}
-          </div>
-        </header>
-        <div className="shell-body">{children}</div>
-      </div>
+      <header className="topbar2">
+        <div className="tb-left">
+          <a href="/" className="h-logo" aria-label="UGC Studio home"><span className="h-mark" /><b>UGC Studio</b></a>
+          <nav className="tb-nav" aria-label="App">{NAV.map((n) => <a key={n.href} href={n.href} className={path === n.href ? "active" : ""}>{n.label}</a>)}</nav>
+        </div>
+        <div className="top-right" ref={pop}>
+          <button type="button" className={`credits ${v.userOut ? "out" : ""}`} onClick={() => { setOpen((o) => !o); refreshCredits(); }} data-testid="credits" aria-expanded={open}>
+            <Ring pct={u ? u.left / u.limit : 1} /><Bolt /><b>{u ? u.left : "…"}</b><span className="muted">{u?.left <= 0 && u.resetAt ? `refills in ${fmtIn(u.resetAt - now)}` : "credits"}</span>
+          </button>
+          {open && <CreditsPanel v={v} now={now} onClose={() => setOpen(false)} />}
+        </div>
+      </header>
+      <div className="shell-body">{children}</div>
     </div>
   );
 }
