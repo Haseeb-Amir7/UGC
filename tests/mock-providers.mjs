@@ -72,6 +72,7 @@ http.createServer((req, res) => {
       // Cloudflare FLUX.2 views: make a plausible "other angle" from the input image
       const form = await new Request("http://x", { method: "POST", headers: { "content-type": req.headers["content-type"] }, body: buf }).formData();
       const prompt = String(form.get("prompt"));
+      if (/Art direction/.test(prompt)) console.log("ARTDIR", prompt.match(/Art direction[^.]*\./)[0].slice(0, 160));
       if (process.env.MOCK_HAND_PNG && /hold|hand|wrist|grip/i.test(prompt) && !/casting photograph/.test(prompt))
         return json(res, 200, { result: { image: fs.readFileSync(process.env.MOCK_HAND_PNG).toString("base64") }, success: true });
       if (/^(Full-length|Waist-up) casting photograph/.test(prompt)) {
@@ -171,6 +172,10 @@ http.createServer((req, res) => {
           environments: [`${name} on a sunlit stone bench`, `${name} beside a linen napkin and coffee`], mood: "calm luxury", lighting: "soft directional window light" };
         return json(res, 200, { candidates: [{ content: { parts: [{ text: "```json\n" + JSON.stringify(profile) + "\n```" }] } }] });
       }
+      if (text.startsWith("This image is a style reference")) {
+        console.log("STYLE");
+        return json(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ background: "seamless coral paper with a soft gradient", lighting: "soft beauty dish", palette: ["#e8664f", "#f6d5c8"], props: ["pink roses"], camera: "close-up beauty portrait at eye level", pose: "holds the product beside the cheek", has_person: true, mood: "fresh glowing editorial", layout: "serif", summary: "Coral beauty cover with roses" }) }] } }] });
+      }
       if (text.startsWith("Image 1 is the real product photo. Image 2 is an AI advertising photo where")) {
         console.log("LOCATE");
         return json(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ found: true, box_2d: [430, 389, 785, 590], angle: 0, in_hand: true, side: "front", occluded: 25 }) }] } }] });
@@ -187,6 +192,11 @@ http.createServer((req, res) => {
       console.log("VOICE", JSON.stringify(body.generation_config || body.generationConfig), JSON.stringify(body.input?.[0]?.content?.[0]?.annotations || []));
       const text = body.input?.[0]?.content?.[0]?.text || body.contents?.[0]?.parts?.[0]?.text || "";
       return json(res, 200, { steps: [{ content: [{ type: "audio", mime_type: "audio/wav", data: speak(text).toString("base64") }] }] });
+    }
+    if (req.url.includes("flux-1-schnell")) {
+      const jb = JSON.parse(buf.toString() || "{}");
+      if (/Art direction/.test(jb.prompt || "")) console.log("ARTDIR-SCENE", jb.prompt.match(/Art direction[^.]*\./)[0].slice(0, 160));
+      if ("seed" in jb) return json(res, 400, { errors: [{ message: "AiError: Bad input: Error: Additional or unevaluated properties '/seed' at '/' not allowed", code: 5006 }], success: false });
     }
     if (req.url.startsWith("/cf/") && process.env.MOCK_HAND_PNG && !req.url.includes("schnell")) {
       return json(res, 200, { result: { image: fs.readFileSync(process.env.MOCK_HAND_PNG).toString("base64") }, success: true });

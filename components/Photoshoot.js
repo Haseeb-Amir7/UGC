@@ -77,13 +77,23 @@ export default function Photoshoot() {
   const [cast, setCast] = useState({ cast: "girl", age: "18-24", ethnicity: "any", look: "minimal", light: "daylight" });
   const castTouched = useRef(false);
   const [backdrop, setBackdrop] = useState("auto");
-  const [opts, setOpts] = useState({ aspect: "4:5", count: 8, engine: "auto", variants: 4, studioMode: "exact", lock: true, puterModel: "google/gemini-3-pro-image", qa: true, retry: true, keepModel: true, oneSet: false });
+  const [opts, setOpts] = useState({ aspect: "4:5", count: 4, engine: "auto", variants: 0, studioMode: "exact", lock: true, puterModel: "google/gemini-3-pro-image", qa: true, retry: true, keepModel: true, oneSet: false });
   const [castRef, setCastRef] = useState(null);   // { sig, blob, url, own } the model's face and body for every people shot
   const [castBusy, setCastBusy] = useState(false);
   const ownRef = useRef(null);
   const [status, setStatus] = useState(null);
   const [runs, setRuns] = useState([]);       // { id, title, meta, items: [...] }
   const [busy, setBusy] = useState(false);
+  const coverNo = useRef(0);
+  const [styleRef, setStyleRef] = useState(null);       // { style, preview, source }
+  const [styleUrl, setStyleUrl] = useState("");
+  const [styleBusy, setStyleBusy] = useState(false);
+  const styleFile = useRef(null);
+  async function loadStyle(src) {
+    setStyleBusy(true); setError("");
+    try { const eng = await import("@/lib/engine/shoot"); setStyleRef(await eng.readStyle(src, accessCode)); setStyleUrl(""); }
+    catch (e) { setError(e.message); } finally { setStyleBusy(false); }
+  }
   const [progress, setProgress] = useState({ text: "", done: 0, total: 0 });
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(null);
@@ -225,11 +235,11 @@ export default function Photoshoot() {
     if (ctxExtra.castRef && peopleShot(shot, ctxExtra.cast || cast.cast)) { refs.push(ctxExtra.castRef.small); roles.push("model"); }
     if (ctxExtra.setRef) { refs.push(ctxExtra.setRef); roles.push("set"); }
     for (const b of base.slice(1)) if (refs.length < 4) { refs.push(b); roles.push("angle"); }
-    const ctx = { file: file.file, profile: ctxExtra.profile, aspect: opts.aspect, engine: opts.engine, refs, refRoles: roles, modelOpts: cast, accessCode, promptOverride: ctxExtra.promptOverride, lock: opts.lock !== false, puterModel: opts.puterModel };
+    const ctx = { file: file.file, profile: ctxExtra.profile, aspect: opts.aspect, engine: opts.engine, refs, refRoles: roles, modelOpts: cast, accessCode, promptOverride: ctxExtra.promptOverride, lock: opts.lock !== false, puterModel: opts.puterModel, style: styleRef?.style || null };
     // hand lock: swap the AI's copy of the product for the real photo, fingers kept on top
     const WORN = ["apparel", "footwear", "bag", "jewelry"];
     const relock = async (o) => {
-      if (o.locked || o.engine === "browser" || opts.handLock === false || WORN.includes(ctxExtra.profile?.category)) return o;
+      if (o.locked || o.engine === "browser" || shot.group === "angle" || opts.handLock === false || WORN.includes(ctxExtra.profile?.category)) return o;
       try {
         const hl = await import("@/lib/engine/handlock");
         const loc = await hl.locateProduct(file.file, o.blob, ctxExtra.profile, accessCode, eng.shrink);
@@ -266,12 +276,30 @@ export default function Photoshoot() {
         setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: [...r.items, ...vItems] })));
       } catch { /* variants are a bonus; the photo itself is already saved */ }
     }
+    // editorial cover ads: magazine-style designs on top of the photo (3 layouts for the cover pose, 1 otherwise)
+    if (!replaceId && out.engine !== "browser" && opts.covers !== false) {
+      try {
+        const [{ makeCover, coverCopy, COVER_LAYOUTS }, { pal }] = await Promise.all([import("@/lib/engine/cover"), eng.productCutout(file.file)]);
+        const st = styleRef?.style;
+        const copy = coverCopy(ctxExtra.profile, name, st?.palette?.length ? { ...pal, accent: st.palette[0] } : pal);
+        const isCover = shot.group === "model" && shot.style === "cover";
+        const ordered = st ? [...COVER_LAYOUTS.filter((l) => l.id === st.layout), ...COVER_LAYOUTS.filter((l) => l.id !== st.layout)] : COVER_LAYOUTS;
+        const layouts = isCover ? ordered : [st ? ordered[0] : ordered[coverNo.current % ordered.length]];
+        const cItems = [];
+        for (const l of layouts) {
+          coverNo.current++;
+          const b = await makeCover(out.blob, copy, { layout: l.id, number: coverNo.current, depth: peopleShot(shot, ctxExtra.cast || cast.cast) || isCover });
+          cItems.push({ id: crypto.randomUUID(), variant: true, cover: true, parent: item.id, shot, title: `${item.title} · ${l.label}`, blob: b, url: URL.createObjectURL(b), engine: "cover", model: "browser", prompt: out.prompt, aspect: opts.aspect, selected: true });
+        }
+        setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: [...r.items, ...cItems] })));
+      } catch (e) { console.warn("cover skipped:", e.message); }
+    }
     return item;
   }
 
   async function run() {
     if (!file) { setError("Add a product photo first (the + button)."); return; }
-    setError(""); setBusy(true); stop.current = false;
+    setError(""); setBusy(true); setPop(null); stop.current = false;
     let p = profile, d = dir;
     if (!p || analysis.status !== "done") { setProgress({ text: "Analysing your product", done: 0, total: 0 }); ({ p, d } = await analyze()); }
     const sel2 = p === profile ? selection : Object.fromEntries(Object.entries({ studio: d.studio, angles: d.angles, lifestyle: d.lifestyle, model: d.model, ugc: d.ugc }).map(([g, v]) => [g, on[g] ? v : []]));
@@ -360,8 +388,8 @@ export default function Photoshoot() {
   const totalOut = plannedCount + (opts.variants ? aiCount * opts.variants : 0);
   const u = credits.user;
   const empty = !runs.length && analysis.status === "idle";
-  const kindOf = (it) => (it.variant ? "variant" : it.engine === "browser" ? "studio" : "ai");
-  const counts = { all: all.length, ai: all.filter((x) => kindOf(x) === "ai").length, variant: all.filter((x) => kindOf(x) === "variant").length, studio: all.filter((x) => kindOf(x) === "studio").length };
+  const kindOf = (it) => (it.cover ? "cover" : it.variant ? "variant" : it.engine === "browser" ? "studio" : "ai");
+  const counts = { all: all.length, ai: all.filter((x) => kindOf(x) === "ai").length, cover: all.filter((x) => kindOf(x) === "cover").length, variant: all.filter((x) => kindOf(x) === "variant").length, studio: all.filter((x) => kindOf(x) === "studio").length };
   const showItem = (it) => it.error || tab === "all" || kindOf(it) === tab;
   const engineNote = (c) => c.available ? c.note : c.reason === "limit" ? `Your credits refill in ${fmtIn(c.refillAt - Date.now())}` : c.reason === "off" ? "Not set up on this server" : `Used up · refills ${c.refillAt ? `in ${fmtIn(c.refillAt - Date.now())}` : "soon"}`;
 
@@ -375,7 +403,7 @@ export default function Photoshoot() {
       {all.length > 0 && (
         <div className="ws-bar">
           <div className="tabs" role="tablist">
-            {[["all", "All"], ["ai", "AI photos"], ["variant", "Ad variants"], ["studio", "Studio"]].map(([id, l]) => (
+            {[["all", "All"], ["cover", "Cover ads"], ["ai", "AI photos"], ["variant", "Ad variants"], ["studio", "Studio"]].map(([id, l]) => (
               <button type="button" role="tab" key={id} aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)} data-testid={`tab-${id}`}>{l}<span>{counts[id]}</span></button>))}
           </div>
           <div className="cbar-actions">
@@ -455,7 +483,7 @@ export default function Photoshoot() {
                   <div className="tile-img" style={{ aspectRatio: it.aspect.replace(":", "/") }}>
                     <img src={it.url} alt={it.title} loading="lazy" onClick={() => setLightbox(it)} />
                     <button type="button" className={`pick ${it.selected ? "on" : ""}`} onClick={() => setSelected(it.id)} aria-label="Select">{it.selected ? "✓" : ""}</button>
-                    <span className={`kind k-${kindOf(it)}`}>{kindOf(it) === "studio" ? "Exact" : kindOf(it) === "variant" ? "Variant" : "AI"}</span>
+                    <span className={`kind k-${kindOf(it)}`}>{kindOf(it) === "studio" ? "Exact" : kindOf(it) === "cover" ? "Cover" : kindOf(it) === "variant" ? "Variant" : "AI"}</span>
                     {it.interpretation && <span className="tag tl2">AI interpretation</span>}
                     <div className="tile-bar">
                       <button type="button" onClick={() => download(it.blob, fname(it, i))} title="Download">↓</button>
@@ -465,7 +493,7 @@ export default function Photoshoot() {
                   </div>
                   <figcaption><b>{it.title}</b>
                     <span className="chips">
-                      <span className="chip">{it.engine === "browser" ? "Exact product" : it.variant ? "Ad variant" : it.locked ? "Exact product · AI set" : it.handLocked ? "Real product in hand" : it.engine}</span>
+                      <span className="chip">{it.engine === "browser" ? "Exact product" : it.cover ? "Cover ad" : it.variant ? "Ad variant" : it.locked ? "Exact product · AI set" : it.handLocked ? "Real product in hand" : it.engine}</span>
                       {it.qa && <span className={`chip ${it.qa.verdict === "pass" ? "ok" : it.qa.verdict === "fail" ? "bad" : ""}`} title={(it.qa.defects || []).join(", ")}>QA {it.qa.product_match}/10</span>}
                     </span>
                   </figcaption>
@@ -574,6 +602,29 @@ export default function Photoshoot() {
               <p className="hint">Feed, story, crops, colour grades and headline versions of every AI photo. Free, made in your browser.</p>
             </Chip>
 
+            <input ref={styleFile} type="file" accept="image/*" hidden data-testid="style-file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) loadStyle({ file: f }); }} />
+            <Chip pop={pop} onToggle={togglePop} id="style" label="Style" value={styleBusy ? "Reading…" : styleRef ? "Reference" : "Auto"} wide>
+              <div className="styleref">
+                <p className="hint">Paste a Pinterest pin or any ad you like. The AI copies its look (set, colours, light, pose, props) into new, original photos of your product. The reference picture itself is never reused.</p>
+                <div className="styleref-row">
+                  <input type="url" inputMode="url" placeholder="https://www.pinterest.com/pin/…" value={styleUrl} onChange={(e) => setStyleUrl(e.target.value)} data-testid="style-url" aria-label="Reference link" />
+                  <button type="button" className="chip2 on" disabled={!styleUrl.trim() || styleBusy} onClick={() => loadStyle({ url: styleUrl.trim() })} data-testid="style-use">Use link</button>
+                </div>
+                <button type="button" className="chip2" disabled={styleBusy} onClick={() => styleFile.current?.click()}>Upload a screenshot instead</button>
+                {styleRef && (
+                  <div className="styleref-card" data-testid="style-card">
+                    {styleRef.preview && <img src={styleRef.preview} alt="Style reference" />}
+                    <div>
+                      <b>{styleRef.style.mood || "Your reference"}</b>
+                      <small>{styleRef.style.summary || styleRef.style.background}</small>
+                      <span className="sw">{styleRef.style.palette.map((h) => <i key={h} style={{ background: h }} />)}</span>
+                      <button type="button" className="linkbtn" onClick={() => setStyleRef(null)}>Remove</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Chip>
+
             <Chip pop={pop} onToggle={togglePop} id="engine" label="Engine" value={engInfo.label} wide>
               <div className="engines" role="radiogroup" aria-label="Engine">
                 {ENGINES.map((e) => {
@@ -635,6 +686,7 @@ export default function Photoshoot() {
           )}
           <div className="ptitle">Quality</div>
           <label className="switch"><input type="checkbox" checked={opts.lock !== false} data-testid="lock-toggle" onChange={(e) => setOpts((o) => ({ ...o, lock: e.target.checked }))} /><span className="knob" />Product lock: AI paints the set, your real product is placed in it (100% exact)</label>
+          <label className="switch"><input type="checkbox" checked={opts.covers !== false} data-testid="covers-toggle" onChange={(e) => setOpts((o) => ({ ...o, covers: e.target.checked }))} /><span className="knob" />Cover ads: magazine-style designs with your brand, benefits and tagline</label>
           <label className="switch"><input type="checkbox" checked={opts.handLock !== false} data-testid="handlock-toggle" onChange={(e) => setOpts((o) => ({ ...o, handLock: e.target.checked }))} /><span className="knob" />Hand lock: swap the AI's copy for your real product in model shots, fingers kept on top</label>
           <label className="switch"><input type="checkbox" checked={opts.qa} onChange={(e) => setOpts((o) => ({ ...o, qa: e.target.checked }))} /><span className="knob" />AI checks each image against your product</label>
           <label className="switch"><input type="checkbox" checked={opts.retry} disabled={!opts.qa} onChange={(e) => setOpts((o) => ({ ...o, retry: e.target.checked }))} /><span className="knob" />Auto-fix one failed image (costs credits)</label>

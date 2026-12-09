@@ -140,3 +140,25 @@ UI:
 - Tile chip "Real product in hand". Toggle in More.
 - Text chain defaults now include DeepSeek V4 Flash (free) and Kimi K2.6 (free) on OpenRouter; one `OPENROUTER_API_KEY` enables both.
 - Model prompts ask for editorial realism (85mm, pores, no plastic skin) and a grip that leaves the label visible.
+
+## v18: Cover ads (Pinterest-style editorial designs)
+- Reference: beauty "magazine cover" pins (huge brand masthead with the model's head in front of it, product name block, benefit stack, script tagline, big issue numeral, round badge, corner micro-copy, backdrop in the product colour).
+- New model pose "Magazine cover" (first in every category): head-and-shoulders, product beside the cheek, seamless backdrop in the product's colour, empty top fifth for the title.
+- `lib/engine/cover.js` builds 3 layouts in the browser: Masthead, Editorial serif, Minimal frame. Subject segmentation (the same in-browser model used for cut-outs) puts the person in front of the masthead unless it would hide more than half of it. Numerals go on the side the subject leaves free. Scales for 1:1, 4:5, 9:16 and 16:9.
+- Copy: the analysis now asks for `ad_copy` (masthead, title, subtitle, 4 benefits, tagline, kicker, badge); category fallbacks fill any gaps. Colours come from the product palette.
+- Cover-pose photos get all 3 layouts, other AI photos get 1 (cycled). New "Cover ads" tab; toggle in More.
+- Fonts added (OFL, self-hosted): Anton (condensed masthead), Allura (script tagline).
+
+## v19: live fixes + Style reference
+Found by running a real shoot on the live site (Dec 9):
+- Product lock scenes failed with HTTP 400: Cloudflare FLUX.1 schnell rejects a `seed` field. Removed; a schnell error now falls back to the next engine.
+- QA and hand lock silently did nothing: Gemini 3.5 Flash's free quota (about 20 a day) was used up and the fallback `gemini-2.5-flash` is retired (404). Vision chain is now Flash-Lite first for QA/locate/style (about 500 a day free), then Flash, then Cloudflare vision (Llama 4 Scout, Mistral Small 3.1), then OpenRouter free (Kimi). Retired or exhausted models are parked so they are not retried every call.
+- Too many images by default: now 4 photos, 0 variants (covers still added).
+- Duplicated products (5 bottles in one shot) and products cut by the frame edge: prompts now demand exactly one product, fully in frame.
+- Over-textured blotchy skin from the v17 realism line: now "healthy clear skin, fine natural texture, even tone".
+- Hand lock pixel work limited to the product's neighbourhood (was freezing the tab on full frames). Popovers close when Generate starts.
+
+Style reference (Pinterest and others):
+- "Style" chip in the composer: paste a pin link (pin.it links too) or upload a screenshot. `/api/shoot/style` reads the page's preview image (og:image or i.pinimg.com), a free vision model returns art direction JSON (set, light, palette, props, camera, pose, mood, cover layout).
+- Every prompt (and product-lock scene) gets an "Art direction" line; cover ads use the reference's layout first and its main colour as accent.
+- The reference picture is only analysed, never reused or composited, so the ads stay original.

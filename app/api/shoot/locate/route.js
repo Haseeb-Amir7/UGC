@@ -15,7 +15,7 @@ export async function POST(req) {
   if (!ref || !gen || typeof ref === "string" || typeof gen === "string" || ref.size > 1_500_000 || gen.size > 1_500_000) return Response.json({ error: "reference and generated images required" }, { status: 400 });
   if (!visionChain().length) return Response.json({ loc: null, source: "none" });
   let profile; try { profile = normalizeProfile(JSON.parse(String(form.get("profile") || "{}"))); } catch { profile = normalizeProfile(null); }
-  const { data, provider, attempts } = await visionJson([await fileToImage(ref), await fileToImage(gen)], locatePrompt(profile), validateLocate);
+  const { data, provider, attempts } = await visionJson([await fileToImage(ref), await fileToImage(gen)], locatePrompt(profile), validateLocate, "light");
   if (!data || !data.found) return Response.json({ loc: null, source: provider || "none", attempts });
   const c = (v) => Math.max(0, Math.min(1, v / 1000));
   const [y0, x0, y1, x1] = data.box_2d.map(c);

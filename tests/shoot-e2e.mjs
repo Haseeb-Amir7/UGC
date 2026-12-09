@@ -46,6 +46,11 @@ for (const c of cases) {
     if (c.aspect) await pick("aspect", c.aspect);
     if (c.count) await pick("count", c.count);
     if (c.engine) await pick("engine", c.engine);
+    if (c.styleImg) {
+      await (await page.$('input[data-testid="style-file"]')).uploadFile(path.join(FIX, c.styleImg));
+      await page.waitForFunction(() => { const v = document.querySelector('[data-testid="pop-style"]'); return v && /Reference/.test(v.textContent); }, { timeout: 60000 });
+      console.log(`[${c.id}] style reference loaded`);
+    }
     if (c.pmodel) { if (!(await page.$(`[data-testid="pmodel-${c.pmodel}"]`))) await page.click('[data-testid="pop-engine"]'); await page.waitForSelector(`[data-testid="pmodel-${c.pmodel}"]`); await page.click(`[data-testid="pmodel-${c.pmodel}"]`); await page.keyboard.press("Escape"); }
     if (c.variants !== undefined) await pick("variants", c.variants);
     if (c.cast) await pick("cast", c.cast);
@@ -90,11 +95,14 @@ for (const c of cases) {
       if (!has) throw new Error("no model reference image");
     }
     if (c.regenerate) {
-      const before = await page.$eval('[data-testid="shot"] img', (e) => e.src);
-      await page.evaluate(() => [...document.querySelectorAll('[data-testid="shot"]')][1].querySelectorAll(".tile-bar button")[1].click());
-      await page.waitForFunction((b) => [...document.querySelectorAll('[data-testid="shot"] img')][1]?.src !== b && document.querySelector('[data-testid="run"]').dataset.state === "idle", { timeout: 120000 }, before);
+      // first AI tile (has a Regenerate button; covers and variants do not)
+      const k = await page.evaluate(() => [...document.querySelectorAll('[data-testid="shot"]')].findIndex((t) => t.querySelector('.tile-bar button[title="Regenerate"]')));
+      if (k < 0) throw new Error("no regeneratable tile");
+      const before = await page.evaluate((k) => document.querySelectorAll('[data-testid="shot"]')[k].querySelector("img").src, k);
+      await page.evaluate((k) => document.querySelectorAll('[data-testid="shot"]')[k].querySelector('.tile-bar button[title="Regenerate"]').click(), k);
+      await page.waitForFunction((b, k) => document.querySelectorAll('[data-testid="shot"]')[k]?.querySelector("img")?.src !== b && document.querySelector('[data-testid="run"]').dataset.state === "idle", { timeout: 120000 }, before, k);
       console.log(`[${c.id}] regenerate: ok`);
-      await page.evaluate(() => [...document.querySelectorAll('[data-testid="shot"]')][1].querySelectorAll(".tile-bar button")[2].click());
+      await page.evaluate((k) => { const b = [...document.querySelectorAll('[data-testid="shot"]')[k].querySelectorAll(".tile-bar button")]; b[b.findIndex((x) => x.title === "Regenerate") + 1].click(); }, k);
       await page.waitForSelector('[data-testid="shot"] textarea');
       await page.evaluate(() => { const t = document.querySelector('[data-testid="shot"] textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set; set.call(t, t.value + " Add a single red rose."); t.dispatchEvent(new Event("input", { bubbles: true })); });
       await page.evaluate(() => [...document.querySelectorAll('[data-testid="shot"] .edit-box button')].find((b) => b.textContent.startsWith("Generate with")).click());
