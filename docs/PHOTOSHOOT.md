@@ -128,3 +128,15 @@ UI:
 - Premium (Puter) engine: Nano Banana Pro, Nano Banana 2, GPT Image 2, FLUX.2 Pro, Grok Imagine 2.0. Runs on the visitor's own free Puter account (user-pays), product photo passed as `input_images`.
 - DeepSeek: optional `DEEPSEEK_API_KEY`, last in the text chain. It is paid (no free tier) and text-only, so it is off by default.
 - Studio motion: developing-photo reveal on tiles, dark scanning skeletons, animated glow ring on the composer while generating. Mobile tabs scroll instead of wrapping.
+
+## v17: Hand lock (real product in the model's hand)
+- After the AI makes a model or UGC shot, `/api/shoot/locate` asks a free vision model (Gemini first, then OpenRouter free models incl. Kimi K2.6) for the product box, tilt, side and how much is hidden.
+- `lib/engine/handlock.js` then, in the browser:
+  1. MediaPipe Hand Landmarker (wasm from jsDelivr, model from Google storage) finds the 21 finger points. If it cannot load, a skin-colour mask with connected-component filtering is used instead.
+  2. The AI's own copy of the product is erased with a Coons-patch fill from the surrounding background.
+  3. The real product cut-out is placed in the box at the same tilt, relit to the scene (level, left/right falloff, ambient bounce).
+  4. Fingers from the AI photo go back on top (morphological opening removes edge lines), with a soft finger shadow on the product, then shared grain.
+- Skipped when: the product is worn (apparel, footwear, bags, jewellery), the vision model is unsure, the AI shows a side or back view, or fingers would cover more than 55% of the product. In those cases the AI photo is kept and QA runs as before.
+- Tile chip "Real product in hand". Toggle in More.
+- Text chain defaults now include DeepSeek V4 Flash (free) and Kimi K2.6 (free) on OpenRouter; one `OPENROUTER_API_KEY` enables both.
+- Model prompts ask for editorial realism (85mm, pores, no plastic skin) and a grip that leaves the label visible.

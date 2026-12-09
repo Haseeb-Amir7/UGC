@@ -72,6 +72,8 @@ http.createServer((req, res) => {
       // Cloudflare FLUX.2 views: make a plausible "other angle" from the input image
       const form = await new Request("http://x", { method: "POST", headers: { "content-type": req.headers["content-type"] }, body: buf }).formData();
       const prompt = String(form.get("prompt"));
+      if (process.env.MOCK_HAND_PNG && /hold|hand|wrist|grip/i.test(prompt) && !/casting photograph/.test(prompt))
+        return json(res, 200, { result: { image: fs.readFileSync(process.env.MOCK_HAND_PNG).toString("base64") }, success: true });
       if (/^(Full-length|Waist-up) casting photograph/.test(prompt)) {
         const w = Number(form.get("width")), h = Number(form.get("height"));
         execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=0xd0d0d0:s=${w}x${h}`, "-vf",
@@ -169,6 +171,10 @@ http.createServer((req, res) => {
           environments: [`${name} on a sunlit stone bench`, `${name} beside a linen napkin and coffee`], mood: "calm luxury", lighting: "soft directional window light" };
         return json(res, 200, { candidates: [{ content: { parts: [{ text: "```json\n" + JSON.stringify(profile) + "\n```" }] } }] });
       }
+      if (text.startsWith("Image 1 is the real product photo. Image 2 is an AI advertising photo where")) {
+        console.log("LOCATE");
+        return json(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ found: true, box_2d: [430, 389, 785, 590], angle: 0, in_hand: true, side: "front", occluded: 25 }) }] } }] });
+      }
       if (text.startsWith("Image 1 is the real product photo")) {
         globalThis.qaCount = (globalThis.qaCount || 0) + 1;
         const fail = globalThis.qaCount % 4 === 0;
@@ -181,6 +187,9 @@ http.createServer((req, res) => {
       console.log("VOICE", JSON.stringify(body.generation_config || body.generationConfig), JSON.stringify(body.input?.[0]?.content?.[0]?.annotations || []));
       const text = body.input?.[0]?.content?.[0]?.text || body.contents?.[0]?.parts?.[0]?.text || "";
       return json(res, 200, { steps: [{ content: [{ type: "audio", mime_type: "audio/wav", data: speak(text).toString("base64") }] }] });
+    }
+    if (req.url.startsWith("/cf/") && process.env.MOCK_HAND_PNG && !req.url.includes("schnell")) {
+      return json(res, 200, { result: { image: fs.readFileSync(process.env.MOCK_HAND_PNG).toString("base64") }, success: true });
     }
     if (req.url.startsWith("/cf/")) {
       const png = execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "gradients=s=1024x1024:c0=0x334455:c1=0xaa8866", "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"]);

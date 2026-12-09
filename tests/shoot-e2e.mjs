@@ -16,8 +16,9 @@ let failed = 0;
 for (const c of cases) {
   const t0 = Date.now();
   const page = await browser.newPage();
+  await page.evaluateOnNewDocument(() => { window.__hlDebug = 1; });
   if (c.puterStub) await page.evaluateOnNewDocument(() => {
-    window.__puterCalls = [];
+    window.__puterCalls = []; window.__hlDebug = 1;
     window.puter = { ai: { txt2img: async (prompt, o) => {
       window.__puterCalls.push({ model: o.model, refs: (o.input_images || []).length, scene: /empty|no products/i.test(prompt) });
       const c = document.createElement("canvas"); c.width = 800; c.height = 1000; const x = c.getContext("2d");

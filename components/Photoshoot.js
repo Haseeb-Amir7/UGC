@@ -226,7 +226,21 @@ export default function Photoshoot() {
     if (ctxExtra.setRef) { refs.push(ctxExtra.setRef); roles.push("set"); }
     for (const b of base.slice(1)) if (refs.length < 4) { refs.push(b); roles.push("angle"); }
     const ctx = { file: file.file, profile: ctxExtra.profile, aspect: opts.aspect, engine: opts.engine, refs, refRoles: roles, modelOpts: cast, accessCode, promptOverride: ctxExtra.promptOverride, lock: opts.lock !== false, puterModel: opts.puterModel };
-    let out = await eng.makeShot(shot, ctx);
+    // hand lock: swap the AI's copy of the product for the real photo, fingers kept on top
+    const WORN = ["apparel", "footwear", "bag", "jewelry"];
+    const relock = async (o) => {
+      if (o.locked || o.engine === "browser" || opts.handLock === false || WORN.includes(ctxExtra.profile?.category)) return o;
+      try {
+        const hl = await import("@/lib/engine/handlock");
+        const loc = await hl.locateProduct(file.file, o.blob, ctxExtra.profile, accessCode, eng.shrink);
+        if (!loc || loc.side !== "front") { if (window.__hlDebug) console.error("HL loc", JSON.stringify(loc)); return o; }
+        const [W, H] = ASPECTS[opts.aspect].size;
+        const { cut } = await eng.productCutout(file.file);
+        const r = await hl.handLock({ file: file.file, blob: o.blob, cut, loc, W, H });
+        return r ? { ...o, blob: r.blob, handLocked: r.how, model: `${o.model || o.engine} + real product` } : o;
+      } catch (e) { console.warn("hand lock skipped:", e.message); return o; }
+    };
+    let out = await relock(await eng.makeShot(shot, ctx));
     let qa = null;
     if (out.engine !== "browser" && !out.locked && opts.qa) {
       qa = await eng.qaCheck(file.file, out.blob, ctxExtra.profile, accessCode).catch(() => null);
@@ -234,13 +248,13 @@ export default function Photoshoot() {
       if ((qa?.verdict === "fail" || (qa && qa.product_match < 7)) && opts.retry && !ctxExtra.promptOverride) {
         setProgress((p) => ({ ...p, text: `${p.text} · QA: ${qa.defects?.[0] || "mismatch"}, fixing` }));
         try {
-          const again = await eng.makeShot({ ...shot, seed: shot.seed + 101 }, { ...ctx, promptOverride: `${out.prompt} Important correction: ${qa.fix || "match the reference product exactly"}.` });
+          const again = await relock(await eng.makeShot({ ...shot, seed: shot.seed + 101 }, { ...ctx, promptOverride: `${out.prompt} Important correction: ${qa.fix || "match the reference product exactly"}.` }));
           const qa2 = await eng.qaCheck(file.file, again.blob, ctxExtra.profile, accessCode).catch(() => null);
           if (!qa2 || qa2.product_match >= qa.product_match) { out = again; qa = qa2 || qa; }
         } catch { /* keep first */ }
       }
     }
-    const item = { id: replaceId || crypto.randomUUID(), shot, ctxRefs: { castRef: ctxExtra.castRef, setRef: ctxExtra.setRef, cast: ctxExtra.cast }, title: shotTitle(shot, ctxExtra.profile), blob: out.blob, url: URL.createObjectURL(out.blob), engine: out.engine, model: out.model, locked: !!out.locked,
+    const item = { id: replaceId || crypto.randomUUID(), shot, ctxRefs: { castRef: ctxExtra.castRef, setRef: ctxExtra.setRef, cast: ctxExtra.cast }, title: shotTitle(shot, ctxExtra.profile), blob: out.blob, url: URL.createObjectURL(out.blob), engine: out.engine, model: out.model, locked: !!out.locked, handLocked: out.handLocked || null,
       prompt: out.prompt, qa, aspect: opts.aspect, selected: true, interpretation: shot.interpretation };
     setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: replaceId ? r.items.map((x) => (x.id === replaceId ? item : x)) : [...r.items, item] })));
     // ad variants: reframes, grades and copy versions of this AI photo, made in the browser (no AI call)
@@ -451,7 +465,7 @@ export default function Photoshoot() {
                   </div>
                   <figcaption><b>{it.title}</b>
                     <span className="chips">
-                      <span className="chip">{it.engine === "browser" ? "Exact product" : it.variant ? "Ad variant" : it.locked ? "Exact product · AI set" : it.engine}</span>
+                      <span className="chip">{it.engine === "browser" ? "Exact product" : it.variant ? "Ad variant" : it.locked ? "Exact product · AI set" : it.handLocked ? "Real product in hand" : it.engine}</span>
                       {it.qa && <span className={`chip ${it.qa.verdict === "pass" ? "ok" : it.qa.verdict === "fail" ? "bad" : ""}`} title={(it.qa.defects || []).join(", ")}>QA {it.qa.product_match}/10</span>}
                     </span>
                   </figcaption>
@@ -621,6 +635,7 @@ export default function Photoshoot() {
           )}
           <div className="ptitle">Quality</div>
           <label className="switch"><input type="checkbox" checked={opts.lock !== false} data-testid="lock-toggle" onChange={(e) => setOpts((o) => ({ ...o, lock: e.target.checked }))} /><span className="knob" />Product lock: AI paints the set, your real product is placed in it (100% exact)</label>
+          <label className="switch"><input type="checkbox" checked={opts.handLock !== false} data-testid="handlock-toggle" onChange={(e) => setOpts((o) => ({ ...o, handLock: e.target.checked }))} /><span className="knob" />Hand lock: swap the AI's copy for your real product in model shots, fingers kept on top</label>
           <label className="switch"><input type="checkbox" checked={opts.qa} onChange={(e) => setOpts((o) => ({ ...o, qa: e.target.checked }))} /><span className="knob" />AI checks each image against your product</label>
           <label className="switch"><input type="checkbox" checked={opts.retry} disabled={!opts.qa} onChange={(e) => setOpts((o) => ({ ...o, retry: e.target.checked }))} /><span className="knob" />Auto-fix one failed image (costs credits)</label>
           <label className="field-l">Access code (if the site has one)<input className="input" value={accessCode} onChange={(e) => { setAccessCode(e.target.value); try { localStorage.setItem("ugc-access", e.target.value); } catch {} }} /></label>
