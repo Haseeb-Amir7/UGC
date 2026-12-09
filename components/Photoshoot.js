@@ -155,6 +155,11 @@ export default function Photoshoot() {
   // credits: the visitor's 5-hour allowance and which free engines are used up (store fed by the AppShell fetch watcher)
   const credits = view(useCredits());
   const [tab, setTab] = useState("all");
+  // seconds the current image has been waiting, so a slow free engine reads as "queued", not frozen
+  const [tick, setTick] = useState(0);
+  const stepAt = useRef(Date.now());
+  useEffect(() => { stepAt.current = Date.now(); }, [progress.text]);
+  useEffect(() => { if (!busy) return; const t = setInterval(() => setTick(Math.round((Date.now() - stepAt.current) / 1000)), 1000); return () => clearInterval(t); }, [busy]);
   const [adv, setAdv] = useState(false);
   const [pop, setPop] = useState(null);
   const dockRef = useRef(null);
@@ -188,12 +193,12 @@ export default function Photoshoot() {
   const PERSON_UGC = ["mirror_selfie", "influencer", "everyday", "premium_casual", "vanity"];
   const peopleShot = (shot, c) => isPerson(c) && (shot.group === "model" || shot.group === "custom" || shot.group === "set" || (shot.group === "ugc" && PERSON_UGC.includes(shot.style)));
 
-  async function ensureCast(force = false) {
+  async function ensureCast(force = false, category = profile?.category) {
     if (!force && castRef && (castRef.own || castRef.sig === castSig)) return castRef;
     setCastBusy(true);
     try {
       const eng = await import("@/lib/engine/shoot");
-      const out = await eng.makeCast(cast, { engine: opts.engine, accessCode });
+      const out = await eng.makeCast(cast, { engine: opts.engine, accessCode, category });
       const ref = { sig: castSig, blob: out.blob, url: URL.createObjectURL(out.blob), own: false, small: await eng.refCopy(out.blob) };
       setCastRef(ref); return ref;
     } finally { setCastBusy(false); }
@@ -218,7 +223,8 @@ export default function Photoshoot() {
     let qa = null;
     if (out.engine !== "browser" && opts.qa) {
       qa = await eng.qaCheck(file.file, out.blob, ctxExtra.profile, accessCode).catch(() => null);
-      if (qa?.verdict === "fail" && opts.retry && !ctxExtra.promptOverride) {
+      // retry when QA fails, or when it only warns but the product clearly drifted
+      if ((qa?.verdict === "fail" || (qa && qa.product_match < 7)) && opts.retry && !ctxExtra.promptOverride) {
         setProgress((p) => ({ ...p, text: `${p.text} · QA: ${qa.defects?.[0] || "mismatch"}, fixing` }));
         try {
           const again = await eng.makeShot({ ...shot, seed: shot.seed + 101 }, { ...ctx, promptOverride: `${out.prompt} Important correction: ${qa.fix || "match the reference product exactly"}.` });
@@ -258,7 +264,7 @@ export default function Photoshoot() {
     let quotaHit = false, cref = null, setRef = null;
     if (opts.keepModel && shots.some((sh) => peopleShot(sh, castNow))) {
       setProgress({ text: castRef?.own || castRef?.sig === castSig ? "Using your model" : "Casting your model (same face and body in every shot)", done: 0, total: shots.length });
-      try { cref = await ensureCast(); } catch (e) { setError(`Could not create the model reference, people shots will vary: ${e.message}`); }
+      try { cref = await ensureCast(false, p.category); } catch (e) { setError(`Could not create the model reference, people shots will vary: ${e.message}`); }
     }
     for (let i = 0; i < shots.length; i++) {
       if (stop.current) break;
@@ -461,7 +467,7 @@ export default function Photoshoot() {
         {error && <div className="toast2" data-testid="shoot-error">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss">✕</button></div>}
         <div className="composer2">
           {busy && (
-            <div className="c-progress"><span className="shimmer">{progress.text || "Working"}</span>
+            <div className="c-progress"><span className="shimmer">{progress.text || "Working"}{tick > 4 ? ` · ${tick}s` : ""}{tick > 25 ? " · free engine is queueing, hang on" : ""}</span>
               <div className="bar"><div style={{ width: `${progress.total ? Math.max(4, (progress.done / progress.total) * 100) : 8}%` }} /></div>
               <button type="button" className="linkish small" onClick={() => { stop.current = true; }}>Stop</button></div>
           )}

@@ -104,3 +104,21 @@ could not be reached from the build sandbox: output quality must be checked with
 - `/studio` (was `/`) is prompt-first: results canvas in the middle, a docked composer at the bottom (product, prompt, Generate) with chip popovers for Model, Scene, Format, Photos, Variants and Engine, and a "More" drawer for name, notes, shoot plan, colours, quality and access code. `/photoshoot` redirects to `/studio`.
 - App shell is a light top bar with Photoshoot / Video ads / Pricing tabs and the credits pill. Whole app moved to a light theme (off-white, black pill buttons, lime highlights).
 - Tested with mocks: home composer → studio auto-run, full shoot with variants/ZIP/save/reload, regenerate and edit prompt, 5-hour limit greying, photoshoot → video MP4 handoff, mobile layouts.
+
+## v15: live quality fixes, animated landing, installable mobile web app
+
+Live findings (Dec 8, ugc-add-six.vercel.app):
+- Cloudflare FLUX klein answers in about 6 s when idle but 50 to 100 s under load, with or without reference images. Nothing in our code waits; it is their queue.
+- Vercel AI Gateway balance reads $0, so Grok Imagine and Gemini image fail over immediately. The free credit has to be claimed in the Vercel dashboard (AI Gateway, "Use Free AI Gateway Credit").
+- `/api/credits` sometimes took 50 to 170 s because the gateway balance call hung; it is now cached for 60 s and capped at 3 s.
+- Model shots put the product tiny and distorted because the casting photo and prompts were full-length.
+
+Fixes:
+- Casting photo is waist-up (full-length only for apparel, footwear and bags). Model, UGC, one-set and custom people shots get explicit framing: medium close-up, product a quarter to a third of the frame, label facing camera.
+- QA fails images where the product is too small or blurred to check, and the auto-fix also runs when product_match is below 7.
+- Each image shows how long it has waited ("free engine is queueing"), and a request that takes over ~3 minutes ends with a clear message instead of hanging.
+
+UI:
+- Landing: WebGL liquid-gradient hero (three.js shader, paused off-screen), 3D phone stage with mouse parallax playing creator-style video ads, Lenis smooth scroll, GSAP ScrollTrigger reveals, a pinned 4-step scroll story, a horizontal ad wall, tilt-on-hover feature cards, animated closing CTA. Creator clips are Pexels free-licence footage, labelled as style references.
+- Mobile: bottom tab bar (Home, Shoot, Video, Plans), compact top bar, two-column results, bottom-sheet drawer, touch-sized controls, safe-area insets.
+- Installable PWA: `app/manifest.js`, icons, theme colour, Apple web-app metadata.

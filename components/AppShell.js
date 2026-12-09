@@ -3,6 +3,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { installFetchWatcher, refreshCredits, useCredits, view, fmtIn, fmtAt } from "@/lib/engine/credits";
 
+const TABS = [
+  { href: "/", label: "Home", icon: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
+  { href: "/studio", label: "Shoot", icon: "M4 7h3l2-2h6l2 2h3v12H4z M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" },
+  { href: "/video", label: "Video", icon: "M4 6h12v12H4z M16 10l4-2v8l-4-2z" },
+  { href: "/pricing", label: "Plans", icon: "M4 12l8-8h7v7l-8 8z M15.5 8.5h.01" },
+];
 const NAV = [
   { href: "/studio", label: "Photoshoot" },
   { href: "/video", label: "Video ads" },
@@ -79,6 +85,9 @@ export default function AppShell({ children }) {
         </div>
       </header>
       <div className="shell-body">{children}</div>
+      <nav className="tabbar" aria-label="App">
+        {TABS.map((t) => <a key={t.href} href={t.href} className={path === t.href ? "active" : ""}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.icon} /></svg><span>{t.label}</span></a>)}
+      </nav>
     </div>
   );
 }
