@@ -16,6 +16,14 @@ let failed = 0;
 for (const c of cases) {
   const t0 = Date.now();
   const page = await browser.newPage();
+  if (c.puterStub) await page.evaluateOnNewDocument(() => {
+    window.__puterCalls = [];
+    window.puter = { ai: { txt2img: async (prompt, o) => {
+      window.__puterCalls.push({ model: o.model, refs: (o.input_images || []).length, scene: /empty|no products/i.test(prompt) });
+      const c = document.createElement("canvas"); c.width = 800; c.height = 1000; const x = c.getContext("2d");
+      const g = x.createLinearGradient(0, 0, 0, 1000); g.addColorStop(0, "#d9c7b0"); g.addColorStop(1, "#6b5a48"); x.fillStyle = g; x.fillRect(0, 0, 800, 1000);
+      const img = new Image(); img.src = c.toDataURL("image/png"); return img; } } };
+  });
   page.on("pageerror", (e) => console.log(`[${c.id}] pageerror:`, e.message));
   page.on("console", (m) => { if (m.type() === "error") console.log(`[${c.id}] console:`, m.text().slice(0, 200)); });
   const dl = path.join(OUT, `${c.id}_dl`); fs.rmSync(dl, { recursive: true, force: true }); fs.mkdirSync(dl, { recursive: true });
@@ -37,6 +45,7 @@ for (const c of cases) {
     if (c.aspect) await pick("aspect", c.aspect);
     if (c.count) await pick("count", c.count);
     if (c.engine) await pick("engine", c.engine);
+    if (c.pmodel) { if (!(await page.$(`[data-testid="pmodel-${c.pmodel}"]`))) await page.click('[data-testid="pop-engine"]'); await page.waitForSelector(`[data-testid="pmodel-${c.pmodel}"]`); await page.click(`[data-testid="pmodel-${c.pmodel}"]`); await page.keyboard.press("Escape"); }
     if (c.variants !== undefined) await pick("variants", c.variants);
     if (c.cast) await pick("cast", c.cast);
     if (c.scene) await pick("scene", c.scene);
@@ -110,6 +119,7 @@ for (const c of cases) {
       const dl = await page.$eval('[data-testid="result"] a[download]', (a) => a.getAttribute("download"));
       console.log(`[${c.id}] video made from the photoshoot, download link: ${dl}`);
     }
+    if (c.puterStub) { const calls = await page.evaluate(() => window.__puterCalls); console.log(`[${c.id}] puter calls:`, JSON.stringify(calls)); if (!calls.length || calls.some((k) => k.model !== c.puterModelExpect)) throw new Error("puter model not used"); }
     console.log(`PASS ${c.id} (${((Date.now() - t0) / 1000).toFixed(1)}s) ${shots.length} images`);
   } catch (e) {
     failed++; console.log(`FAIL ${c.id}: ${e.message}`, e.stack?.split("\n").slice(0,4).join(" | "));

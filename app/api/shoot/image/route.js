@@ -29,13 +29,14 @@ export async function POST(req) {
   const win = userWindow(req);
   const over = limitResponse(win);
   if (over) return over;
-  if (!refs.length && kind !== "cast") return Response.json({ error: "at least one product reference (ref_0) is required" }, { status: 400 });
+  if (!refs.length && kind !== "cast" && kind !== "scene") return Response.json({ error: "at least one product reference (ref_0) is required" }, { status: 400 });
   // a casting photo has no reference image, so it goes to the text-to-image engines (9B first for faces)
   const asked = String(form.get("engine") || "auto");
-  const engine = kind === "cast" ? ({ fast: "cast_fast", auto: "cast_auto" }[asked] || (asked === "best" ? "cast" : asked)) : asked;
+  // empty scenes for "product lock" go to the cheapest text-to-image engine first, refs are never sent
+  const engine = kind === "scene" ? "scene" : kind === "cast" ? ({ fast: "cast_fast", auto: "cast_auto" }[asked] || (asked === "best" ? "cast" : asked)) : asked;
   const oidc = req.headers.get("x-vercel-oidc-token") || undefined;
   try {
-    const out = await generateImage({ prompt, width, height, seed: Number(form.get("seed")) || 1, refs, oidc }, engine);
+    const out = await generateImage({ prompt, width, height, seed: Number(form.get("seed")) || 1, refs: kind === "scene" ? [] : refs, oidc }, engine);
     const st = chargeCookie(win, ENGINE_COST[out.engine] ?? 1);
     return new Response(out.bytes, { headers: { "Content-Type": "image/png", "X-Engine": out.engine, "X-Model": out.model, "X-Tried": JSON.stringify(out.tried),
       "X-Cost": String(ENGINE_COST[out.engine] ?? 1), "Set-Cookie": st.cookie, ...limitHeaders(st) } });

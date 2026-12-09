@@ -13,12 +13,19 @@ const GROUPS = [
   { id: "model", label: "On model", hint: "Your cast wearing, holding or using it." },
   { id: "ugc", label: "UGC", hint: "Phone-shot, natural social content." },
 ];
+const eng_PUTER = [
+  { id: "google/gemini-3-pro-image", label: "Nano Banana Pro" },
+  { id: "google/gemini-3.1-flash-image", label: "Nano Banana 2" },
+  { id: "openai/gpt-image-2", label: "GPT Image 2" },
+  { id: "black-forest-labs/flux-2-pro", label: "FLUX.2 Pro" },
+  { id: "x-ai/grok-imagine-image-2.0", label: "Grok Imagine 2.0" },
+];
 const ENGINES = [
   { value: "auto", label: "Auto", sub: "Every free engine in turn", cost: 1, tag: "Recommended" },
   { value: "fast", label: "FLUX klein", sub: "Fast, Cloudflare", cost: 1 },
   { value: "grok", label: "Grok Imagine", sub: "xAI, via Vercel AI Gateway", cost: 1 },
   { value: "best", label: "Qwen Edit HQ", sub: "Most faithful, Hugging Face", cost: 3 },
-  { value: "puter", label: "Nano Banana", sub: "Your own Puter account", cost: 0 },
+  { value: "puter", label: "Premium (Puter)", sub: "Nano Banana Pro, GPT Image, FLUX.2 Pro. Your own free Puter account", cost: 0, tag: "Pro models" },
 ];
 const COUNTS = [4, 8, 12, 16, 24, 48];
 const VARIANTS = [0, 2, 4, 8, 12];
@@ -70,7 +77,7 @@ export default function Photoshoot() {
   const [cast, setCast] = useState({ cast: "girl", age: "18-24", ethnicity: "any", look: "minimal", light: "daylight" });
   const castTouched = useRef(false);
   const [backdrop, setBackdrop] = useState("auto");
-  const [opts, setOpts] = useState({ aspect: "4:5", count: 8, engine: "auto", variants: 4, studioMode: "exact", qa: true, retry: true, keepModel: true, oneSet: false });
+  const [opts, setOpts] = useState({ aspect: "4:5", count: 8, engine: "auto", variants: 4, studioMode: "exact", lock: true, puterModel: "google/gemini-3-pro-image", qa: true, retry: true, keepModel: true, oneSet: false });
   const [castRef, setCastRef] = useState(null);   // { sig, blob, url, own } the model's face and body for every people shot
   const [castBusy, setCastBusy] = useState(false);
   const ownRef = useRef(null);
@@ -198,7 +205,7 @@ export default function Photoshoot() {
     setCastBusy(true);
     try {
       const eng = await import("@/lib/engine/shoot");
-      const out = await eng.makeCast(cast, { engine: opts.engine, accessCode, category });
+      const out = await eng.makeCast(cast, { engine: opts.engine, accessCode, category, puterModel: opts.puterModel });
       const ref = { sig: castSig, blob: out.blob, url: URL.createObjectURL(out.blob), own: false, small: await eng.refCopy(out.blob) };
       setCastRef(ref); return ref;
     } finally { setCastBusy(false); }
@@ -218,10 +225,10 @@ export default function Photoshoot() {
     if (ctxExtra.castRef && peopleShot(shot, ctxExtra.cast || cast.cast)) { refs.push(ctxExtra.castRef.small); roles.push("model"); }
     if (ctxExtra.setRef) { refs.push(ctxExtra.setRef); roles.push("set"); }
     for (const b of base.slice(1)) if (refs.length < 4) { refs.push(b); roles.push("angle"); }
-    const ctx = { file: file.file, profile: ctxExtra.profile, aspect: opts.aspect, engine: opts.engine, refs, refRoles: roles, modelOpts: cast, accessCode, promptOverride: ctxExtra.promptOverride };
+    const ctx = { file: file.file, profile: ctxExtra.profile, aspect: opts.aspect, engine: opts.engine, refs, refRoles: roles, modelOpts: cast, accessCode, promptOverride: ctxExtra.promptOverride, lock: opts.lock !== false, puterModel: opts.puterModel };
     let out = await eng.makeShot(shot, ctx);
     let qa = null;
-    if (out.engine !== "browser" && opts.qa) {
+    if (out.engine !== "browser" && !out.locked && opts.qa) {
       qa = await eng.qaCheck(file.file, out.blob, ctxExtra.profile, accessCode).catch(() => null);
       // retry when QA fails, or when it only warns but the product clearly drifted
       if ((qa?.verdict === "fail" || (qa && qa.product_match < 7)) && opts.retry && !ctxExtra.promptOverride) {
@@ -233,7 +240,7 @@ export default function Photoshoot() {
         } catch { /* keep first */ }
       }
     }
-    const item = { id: replaceId || crypto.randomUUID(), shot, ctxRefs: { castRef: ctxExtra.castRef, setRef: ctxExtra.setRef, cast: ctxExtra.cast }, title: shotTitle(shot, ctxExtra.profile), blob: out.blob, url: URL.createObjectURL(out.blob), engine: out.engine, model: out.model,
+    const item = { id: replaceId || crypto.randomUUID(), shot, ctxRefs: { castRef: ctxExtra.castRef, setRef: ctxExtra.setRef, cast: ctxExtra.cast }, title: shotTitle(shot, ctxExtra.profile), blob: out.blob, url: URL.createObjectURL(out.blob), engine: out.engine, model: out.model, locked: !!out.locked,
       prompt: out.prompt, qa, aspect: opts.aspect, selected: true, interpretation: shot.interpretation };
     setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: replaceId ? r.items.map((x) => (x.id === replaceId ? item : x)) : [...r.items, item] })));
     // ad variants: reframes, grades and copy versions of this AI photo, made in the browser (no AI call)
@@ -316,7 +323,7 @@ export default function Photoshoot() {
   }
   async function loadProject(p) {
     setFile({ file: p.product, url: URL.createObjectURL(p.product) }); setExtras((p.extras || []).map((f) => ({ file: f, url: URL.createObjectURL(f) })));
-    setName(p.name); setDescription(p.description || ""); setProfile(p.profile); setDir(direct(p.profile)); setSel(p.sel); setOn(p.on); setCast({ cast: "girl", age: "18-24", ethnicity: "any", ...p.modelOpts }); setBackdrop(p.backdrop); setOpts(p.opts);
+    setName(p.name); setDescription(p.description || ""); setProfile(p.profile); setDir(direct(p.profile)); setSel(p.sel); setOn(p.on); setCast({ cast: "girl", age: "18-24", ethnicity: "any", ...p.modelOpts }); setBackdrop(p.backdrop); setOpts((o) => ({ ...o, ...p.opts }));
     if (p.castRef) { const eng = await import("@/lib/engine/shoot"); setCastRef({ ...p.castRef, url: URL.createObjectURL(p.castRef.blob), small: await eng.refCopy(p.castRef.blob) }); }
     const rs = p.runs || [{ id: "saved", title: "Saved images", meta: "", items: p.images }];
     setRuns(rs.map((r) => ({ ...r, items: r.items.map((x) => ({ ...x, url: URL.createObjectURL(x.blob), selected: true })) }))); setProjectId(p.id); setAnalysis({ status: "done", source: p.profile.source });
@@ -444,7 +451,7 @@ export default function Photoshoot() {
                   </div>
                   <figcaption><b>{it.title}</b>
                     <span className="chips">
-                      <span className="chip">{it.engine === "browser" ? "Exact product" : it.variant ? "Ad variant" : it.engine}</span>
+                      <span className="chip">{it.engine === "browser" ? "Exact product" : it.variant ? "Ad variant" : it.locked ? "Exact product · AI set" : it.engine}</span>
                       {it.qa && <span className={`chip ${it.qa.verdict === "pass" ? "ok" : it.qa.verdict === "fail" ? "bad" : ""}`} title={(it.qa.defects || []).join(", ")}>QA {it.qa.product_match}/10</span>}
                     </span>
                   </figcaption>
@@ -465,7 +472,7 @@ export default function Photoshoot() {
       {/* ---------------- docked composer ---------------- */}
       <div className="dock" ref={dockRef}>
         {error && <div className="toast2" data-testid="shoot-error">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss">✕</button></div>}
-        <div className="composer2">
+        <div className={`composer2 ${busy ? "busy" : ""}`}>
           {busy && (
             <div className="c-progress"><span className="shimmer">{progress.text || "Working"}{tick > 4 ? ` · ${tick}s` : ""}{tick > 25 ? " · free engine is queueing, hang on" : ""}</span>
               <div className="bar"><div style={{ width: `${progress.total ? Math.max(4, (progress.done / progress.total) * 100) : 8}%` }} /></div>
@@ -566,6 +573,12 @@ export default function Photoshoot() {
                   );
                 })}
               </div>
+              {opts.engine === "puter" && (
+                <div className="pmodels" role="radiogroup" aria-label="Premium model">
+                  {eng_PUTER.map((m) => <button type="button" key={m.id} role="radio" aria-checked={opts.puterModel === m.id} className={`chip2 ${opts.puterModel === m.id ? "on" : ""}`} data-testid={`pmodel-${m.label.replace(/\W+/g, "-").toLowerCase()}`} onClick={() => setOpts((o) => ({ ...o, puterModel: m.id }))}>{m.label}</button>)}
+                  <p className="hint">Runs on the visitor's own free Puter account. A sign-in popup appears the first time. We never pay for it and neither do you while their free allowance lasts.</p>
+                </div>
+              )}
             </Chip>
 
             <button type="button" className="chipbtn ghost" onClick={() => { setPop(null); setAdv(true); }} data-testid="open-settings"><span aria-hidden="true">⚙</span><b>More</b></button>
@@ -607,6 +620,7 @@ export default function Photoshoot() {
             </>
           )}
           <div className="ptitle">Quality</div>
+          <label className="switch"><input type="checkbox" checked={opts.lock !== false} data-testid="lock-toggle" onChange={(e) => setOpts((o) => ({ ...o, lock: e.target.checked }))} /><span className="knob" />Product lock: AI paints the set, your real product is placed in it (100% exact)</label>
           <label className="switch"><input type="checkbox" checked={opts.qa} onChange={(e) => setOpts((o) => ({ ...o, qa: e.target.checked }))} /><span className="knob" />AI checks each image against your product</label>
           <label className="switch"><input type="checkbox" checked={opts.retry} disabled={!opts.qa} onChange={(e) => setOpts((o) => ({ ...o, retry: e.target.checked }))} /><span className="knob" />Auto-fix one failed image (costs credits)</label>
           <label className="field-l">Access code (if the site has one)<input className="input" value={accessCode} onChange={(e) => { setAccessCode(e.target.value); try { localStorage.setItem("ugc-access", e.target.value); } catch {} }} /></label>

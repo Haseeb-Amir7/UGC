@@ -122,3 +122,9 @@ UI:
 - Landing: WebGL liquid-gradient hero (three.js shader, paused off-screen), 3D phone stage with mouse parallax playing creator-style video ads, Lenis smooth scroll, GSAP ScrollTrigger reveals, a pinned 4-step scroll story, a horizontal ad wall, tilt-on-hover feature cards, animated closing CTA. Creator clips are Pexels free-licence footage, labelled as style references.
 - Mobile: bottom tab bar (Home, Shoot, Video, Plans), compact top bar, two-column results, bottom-sheet drawer, touch-sized controls, safe-area insets.
 - Installable PWA: `app/manifest.js`, icons, theme colour, Apple web-app metadata.
+
+## v16: Product lock + premium engines
+- Product lock (default on, toggle in More): for studio, lifestyle and person-free set/custom shots the AI paints only an empty scene (Cloudflare FLUX.1 schnell, ~58 neurons each, about 170 a day free; falls back to klein then Grok). The browser composites the real product cut-out with cast shadow, contact shadow, light wrap, floor reflection and grain (`lib/engine/composite.js`). Product pixels are 100% exact, so QA is skipped for these tiles. Tile chip: "Exact product · AI set".
+- Premium (Puter) engine: Nano Banana Pro, Nano Banana 2, GPT Image 2, FLUX.2 Pro, Grok Imagine 2.0. Runs on the visitor's own free Puter account (user-pays), product photo passed as `input_images`.
+- DeepSeek: optional `DEEPSEEK_API_KEY`, last in the text chain. It is paid (no free tier) and text-only, so it is off by default.
+- Studio motion: developing-photo reveal on tiles, dark scanning skeletons, animated glow ring on the composer while generating. Mobile tabs scroll instead of wrapping.
