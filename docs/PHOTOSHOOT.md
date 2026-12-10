@@ -207,3 +207,18 @@ Style reference (Pinterest and others):
 - QA also fails a deformed grip, a floating product or one dangling low; minimum product area for held products in people shots raised to 3.5%.
 - Live check (cf4b, real amber perfume): garden and balcony takes now hold the bottle at the face and collarbone, front to camera, natural hands. The AI drew its own label on the bottle; hand lock replaces it with the real product in a full shoot.
 - Covers: Playfair Display Black for serif titles and the frame headline, larger script tagline, a soft blurred scrim behind any text block that sits on a light area, and a soft text shadow on all cover text (never on the subject layer).
+
+## v26: live v25 tests (amber perfume, olive soap on a wooden dish) and the bugs they showed
+- Perfume (Pexels 3059609): all 4 shots good (Night out with the real bottle hand-locked, Garden light QA 9/10, Ingredient burst, Luxury dark).
+- Soap (Pexels 4210373, soap on a wooden dish with a brush): (1) the cut-out took soap + dish + brush as "the product", so the product-lock scene floated all three; (2) on the cover shot, hand lock pasted that round dish cut-out beside the face. QA had passed the raw AI photo, and nothing checked the hand-locked result.
+- Fixes:
+  - The analysis now returns `product_box`, a tight box around only the product in the upload (no dishes, stands, brushes, flowers, hands). The cut-out, the AI references and every composite are made from that crop.
+  - Hand lock only runs on people shots when the vision model says the product is in a hand, and its result is QA-checked again; it is kept only if it scores at least as well as the AI photo (and at least 7).
+  - People shots that still fail QA after the retry are replaced by an exact product-lock shot on one of the category's templates ("Exact product (people shot failed QA)"), so a broken hand or a wrong product is never shown.
+  - Prompts and QA: only one hand holds the product, the other is empty; QA fails a product shown twice or in both hands.
+
+## v27: modest, tasteful models and stricter product checks (user review)
+- Every person prompt (shots and casting) now requires modest, tasteful styling: covered shoulders and chest, no cleavage, midriff, swimwear, lingerie, robes or sheer fabric, non-suggestive pose; QA fails anything revealing.
+- Template wardrobe rewritten (perfume night out: buttoned long-sleeve satin blouse and tailored trousers; garden: long-sleeve linen midi dress; skincare: crew-neck knit; jewellery: high-neck blouse; beach and poolside takes moved to a promenade and a garden terrace).
+- Product checks: QA must be strict on cap, label, logo, words and shape (an invented or different label scores 6 or lower); people shots need 8/10, otherwise one retry and then a swap to an exact product-lock shot.
+- Live check on the engine with three real products (amber perfume, olive soap, black-dial watch): modest outfits, one hand on the product, natural poses, products recognisable.

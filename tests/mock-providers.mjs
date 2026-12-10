@@ -168,7 +168,7 @@ http.createServer((req, res) => {
         const category = Object.entries(cats).find(([, re]) => re.test(name))?.[0] || "other";
         console.log("ANALYZE", name, category, "images=" + parts.filter((p) => p.inline_data).length);
         const profile = { category, product_type: name.toLowerCase(), visible_text: name.split(/\s+/).slice(0, 2).map((w) => w.toUpperCase()), colors: { perfume: [{ name: "amber", hex: "#c98a2b" }], skincare: [{ name: "amber", hex: "#b86a2a" }], footwear: [{ name: "white", hex: "#f2f2f0" }], watch: [{ name: "navy", hex: "#142033" }], apparel: [{ name: "navy blue", hex: "#284a8c" }], electronics: [{ name: "white", hex: "#fafafa" }], food: [{ name: "red", hex: "#dc2828" }], home_decor: [{ name: "sage green", hex: "#789682" }] }[category] || [{ name: "grey", hex: "#888888" }],
-          materials: ["glass"], finish: "glossy", shape: "compact", features: ["clean label"], packaging: "none visible", audience: "young professionals", price_tier: { perfume: "luxury", watch: "premium", food: "budget", apparel: "mid" }[category] || "mid", usage: "held", visible_side: "front",
+          materials: ["glass"], finish: "glossy", shape: "compact", features: ["clean label"], packaging: "none visible", audience: "young professionals", price_tier: { perfume: "luxury", watch: "premium", food: "budget", apparel: "mid" }[category] || "mid", usage: "held", visible_side: "front", product_box: [120, 200, 880, 800],
           environments: [`${name} on a sunlit stone bench`, `${name} beside a linen napkin and coffee`], mood: "calm luxury", lighting: "soft directional window light" };
         return json(res, 200, { candidates: [{ content: { parts: [{ text: "```json\n" + JSON.stringify(profile) + "\n```" }] } }] });
       }
@@ -184,6 +184,10 @@ http.createServer((req, res) => {
         globalThis.qaCount = (globalThis.qaCount || 0) + 1;
         const fail = globalThis.qaCount % 4 === 0;
         console.log("QA", globalThis.qaCount, fail ? "fail" : "pass");
+        if (process.env.MOCK_QA_FAILALL) {
+          console.log("QA-FAILALL");
+          return json(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ product_visible: false, product_area: 0, product_match: 2, text_ok: null, realism: 5, defects: ["product in both hands"], verdict: "fail", fix: "one product only" }) }] } }] });
+        }
         if (process.env.MOCK_QA_SMALL && globalThis.qaCount % 3 === 1) {
           console.log("QA-SMALL");
           return json(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ product_visible: true, product_area: 1, product_match: 8, text_ok: null, realism: 9, defects: [], verdict: "pass", fix: "" }) }] } }] });

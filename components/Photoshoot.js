@@ -165,6 +165,7 @@ export default function Photoshoot() {
     try {
       const { analyzeProduct } = await import("@/lib/engine/shoot");
       const j = await analyzeProduct(file.file, extras.map((e) => e.file), name.trim(), description.trim(), accessCode);
+      if (j.profile?.product_box) (await import("@/lib/engine/shoot")).setProductBox(file.file, j.profile.product_box);
       setAnalysis({ status: "done", source: j.source });
       return { p: j.profile, d: applyProfile(j.profile) };
     } catch (e) {
@@ -257,7 +258,7 @@ export default function Photoshoot() {
     // hand lock: swap the AI's copy of the product for the real photo, fingers kept on top
     // hand lock only for things held in the hand: never for worn or carried products (watch, clothes, shoes, bags, jewellery, glasses)
     const WORN = ["apparel", "footwear", "bag", "jewelry", "watch", "eyewear", "hat"];
-    const relock = async (o) => {
+    const relock = async (o, rawQa) => {
       if (o.locked || o.engine === "browser" || shot.group === "angle" || opts.handLock === false || WORN.includes(ctxExtra.profile?.category)) return o;
       try {
         const hl = await import("@/lib/engine/handlock");
@@ -266,8 +267,15 @@ export default function Photoshoot() {
         if (!loc || loc.side !== "front") return o;
         const [W, H] = ASPECTS[opts.aspect].size;
         const { cut } = await eng.productCutout(file.file);
+        if (["model", "ugc"].includes(shot.group) && !loc.inHand) return o;   // only swap a product that is actually held
         const r = await hl.handLock({ file: file.file, blob: o.blob, cut, loc, W, H });
-        return r ? { ...o, blob: r.blob, handLocked: r.how, model: `${o.model || o.engine} + real product`, productBox: loc.box } : o;
+        if (!r) return o;
+        // check the result: keep it only if QA says it is at least as good as the AI photo
+        if (opts.qa !== false) {
+          const q2 = await eng.qaCheck(file.file, r.blob, ctxExtra.profile, accessCode).catch(() => null);
+          if (q2 && (q2.verdict === "fail" || q2.product_visible === false || q2.product_match < Math.max(7, rawQa?.product_match ?? 0))) return o;
+        }
+        return { ...o, blob: r.blob, handLocked: r.how, model: `${o.model || o.engine} + real product`, productBox: loc.box };
       } catch (e) { console.warn("hand lock skipped:", e.message); return o; }
     };
     // QA judges the raw AI photo (so a missing or tiny product is caught and retried); hand lock runs after
@@ -280,7 +288,9 @@ export default function Photoshoot() {
       const cat0 = ctxExtra.profile?.category;
       const minArea = !["model", "ugc"].includes(shot.group) || ["apparel", "footwear"].includes(cat0) ? 0 : ["watch", "jewelry", "eyewear"].includes(cat0) ? 2 : 3.5;
       const small = (q) => q && typeof q.product_area === "number" && q.product_area < minArea;
-      const bad = (q) => q && (q.verdict === "fail" || q.product_match < 7 || q.product_visible === false || small(q));
+      // people shots must show the right product: 8/10 or better, else retry (and swap for an exact shot if it still fails)
+      const need = ["model", "ugc"].includes(shot.group) ? 8 : 7;
+      const bad = (q) => q && (q.verdict === "fail" || q.product_match < need || q.product_visible === false || small(q));
       if (bad(qa) && opts.retry && !ctxExtra.promptOverride) {
         setProgress((p) => ({ ...p, text: `${p.text} · QA: ${qa.defects?.[0] || "mismatch"}, fixing` }));
         try {
@@ -294,9 +304,23 @@ export default function Photoshoot() {
         } catch { /* keep first */ }
       }
     }
+    // never show a broken people shot: if QA still fails after the retry, swap it for an exact product-lock
+    // shot on one of the category's templates (the real product pixels, so it can't be wrong)
+    const stillBad = qa && (qa.verdict === "fail" || qa.product_visible === false || qa.product_match < 7);
+    if (stillBad && !ctxExtra.promptOverride && ["model", "ugc"].includes(shot.group) && opts.lock !== false) {
+      try {
+        const T = await import("@/lib/shared/templates");
+        const { pal } = await eng.productCutout(file.file);
+        const list = T.templatesFor(ctxExtra.profile?.category, "product");
+        const t = list[(shot.seed || 0) % list.length];
+        const st = T.templateStyle(t, [pal.accent, pal.dark, pal.light].filter(Boolean));
+        const swap = await eng.makeShot({ group: "lifestyle", style: "ai0", seed: shot.seed + 303, variation: shot.variation }, { ...ctx, style: st });
+        if (swap?.locked) { out = { ...swap, swapped: true }; qa = null; ctx.style = st; }
+      } catch (e) { console.warn("swap skipped:", e.message); }
+    }
     // the real product only goes in when QA saw the AI's copy where it belongs
-    if (!(qa && (qa.product_visible === false || qa.verdict === "fail"))) out = await relock(out);
-    const item = { id: replaceId || crypto.randomUUID(), shot, ctxRefs: { castRef: ctxExtra.castRef, setRef: ctxExtra.setRef, cast: ctxExtra.cast }, title: ctx.style?.template && !ctxExtra.promptOverride ? `${shot.group === "model" ? shotTitle(shot, ctxExtra.profile) : "Template"} · ${ctx.style.summary}` : shotTitle(shot, ctxExtra.profile), blob: out.blob, url: URL.createObjectURL(out.blob), engine: out.engine, model: out.model, locked: !!out.locked, handLocked: out.handLocked || null,
+    if (!out.swapped && !(qa && (qa.product_visible === false || qa.verdict === "fail"))) out = await relock(out, qa);
+    const item = { id: replaceId || crypto.randomUUID(), shot, ctxRefs: { castRef: ctxExtra.castRef, setRef: ctxExtra.setRef, cast: ctxExtra.cast }, title: ctx.style?.template && !ctxExtra.promptOverride ? `${shot.group === "model" && !out.swapped ? shotTitle(shot, ctxExtra.profile) : "Template"} · ${ctx.style.summary}` : shotTitle(shot, ctxExtra.profile), blob: out.blob, url: URL.createObjectURL(out.blob), engine: out.engine, model: out.model, locked: !!out.locked, handLocked: out.handLocked || null, swapped: !!out.swapped,
       prompt: out.prompt, qa, aspect: opts.aspect, selected: true, interpretation: shot.interpretation };
     setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: replaceId ? r.items.map((x) => (x.id === replaceId ? item : x)) : [...r.items, item] })));
     // ad variants: reframes, grades and copy versions of this AI photo, made in the browser (no AI call)
@@ -532,7 +556,7 @@ export default function Photoshoot() {
                   </div>
                   <figcaption><b>{it.title}</b>
                     <span className="chips">
-                      <span className="chip">{it.engine === "browser" ? "Exact product" : it.cover ? "Cover ad" : it.variant ? "Ad variant" : it.locked ? "Exact product · AI set" : it.handLocked ? "Real product in hand" : it.engine}</span>
+                      <span className="chip">{it.engine === "browser" ? "Exact product" : it.cover ? "Cover ad" : it.variant ? "Ad variant" : it.swapped ? "Exact product (people shot failed QA)" : it.locked ? "Exact product · AI set" : it.handLocked ? "Real product in hand" : it.engine}</span>
                       {it.qa && <span className={`chip ${it.qa.verdict === "pass" ? "ok" : it.qa.verdict === "fail" ? "bad" : ""}`} title={(it.qa.defects || []).join(", ")}>QA {it.qa.product_match}/10</span>}
                     </span>
                   </figcaption>
