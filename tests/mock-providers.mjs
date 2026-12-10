@@ -184,6 +184,10 @@ http.createServer((req, res) => {
         globalThis.qaCount = (globalThis.qaCount || 0) + 1;
         const fail = globalThis.qaCount % 4 === 0;
         console.log("QA", globalThis.qaCount, fail ? "fail" : "pass");
+        if (process.env.MOCK_QA_SMALL && globalThis.qaCount % 3 === 1) {
+          console.log("QA-SMALL");
+          return json(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ product_visible: true, product_area: 1, product_match: 8, text_ok: null, realism: 9, defects: [], verdict: "pass", fix: "" }) }] } }] });
+        }
         if (process.env.MOCK_QA_MISSING && globalThis.qaCount % 3 === 1) {
           console.log("QA-MISSING");
           return json(res, 200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ product_visible: false, product_area: 0, product_match: 9, text_ok: null, realism: 9, defects: [], verdict: "pass", fix: "" }) }] } }] });

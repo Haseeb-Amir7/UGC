@@ -276,14 +276,20 @@ export default function Photoshoot() {
     if (out.engine !== "browser" && !out.locked && opts.qa) {
       qa = await eng.qaCheck(file.file, out.blob, ctxExtra.profile, accessCode).catch(() => null);
       // retry when QA fails, or when it only warns but the product clearly drifted
-      const bad = (q) => q && (q.verdict === "fail" || q.product_match < 7 || q.product_visible === false);
+      // people shots must show the product big enough to sell it (a watch at 1% of the frame is not an ad)
+      const minArea = ["model", "ugc"].includes(shot.group) && !["apparel", "footwear"].includes(ctxExtra.profile?.category) ? 2 : 0;
+      const small = (q) => q && typeof q.product_area === "number" && q.product_area < minArea;
+      const bad = (q) => q && (q.verdict === "fail" || q.product_match < 7 || q.product_visible === false || small(q));
       if (bad(qa) && opts.retry && !ctxExtra.promptOverride) {
         setProgress((p) => ({ ...p, text: `${p.text} · QA: ${qa.defects?.[0] || "mismatch"}, fixing` }));
         try {
-          const fix = qa.product_visible === false ? "the product is missing or too small: show it large, sharp and clearly visible" : qa.fix || "match the reference product exactly";
+          const fix = qa.product_visible === false ? "the product is missing or too small: show it large, sharp and clearly visible"
+            : small(qa) ? "the product is far too small: use a much tighter close-up so the product fills at least a fifth of the image width, sharp and in focus, close to the camera"
+            : qa.fix || "match the reference product exactly";
           const again = await eng.makeShot({ ...shot, seed: shot.seed + 101 }, { ...ctx, promptOverride: `${out.prompt} Important correction: ${fix}.` });
           const qa2 = await eng.qaCheck(file.file, again.blob, ctxExtra.profile, accessCode).catch(() => null);
-          if (!qa2 || (qa2.product_visible !== false && qa2.product_match >= qa.product_match)) { out = again; qa = qa2 || qa; }
+          const better = qa2 && qa2.product_visible !== false && qa2.product_match >= 7 && (qa2.product_match >= qa.product_match || (small(qa) && (qa2.product_area || 0) > (qa.product_area || 0) * 1.5));
+          if (!qa2 || better) { out = again; qa = qa2 || qa; }
         } catch { /* keep first */ }
       }
     }

@@ -181,3 +181,17 @@ Style reference (Pinterest and others):
 - Prompts now name colours in words (navy, gold, cream) instead of hex codes; empty product-lock scenes strip any product words from the template.
 - Two new cover layouts from the research: Ghost word (huge translucent brand word behind the subject, headline top-left, feature-icon strip) and Bold promo (big condensed headline, starburst badge, diagonal accent band).
 - No cover element ever covers the product: covers get the product's box (from product lock, hand lock or one Flash-Lite locate call) and every text block, band, numeral and badge moves to a free spot or is dropped. Checked on the live watch photo: the watch stays clear in all 5 layouts.
+
+## v22: first real-product live test (Pexels watch photo 277390, black dial, NATO strap)
+- What worked live: both product-lock shots (Luxury dark, Spotlight luxe template) kept the exact watch; the model wore the template wardrobe (ivory blazer) and the right watch; no cover text touched the watch; vision QA ran.
+- Fixed: the model photo passed QA with the watch at about 1% of the frame. Model and UGC shots now need the product to cover at least 2% of the image (QA `product_area`), otherwise one retry with a much tighter close-up; the retry is kept when its product is at least 1.5x bigger.
+- Watch cover pose tightened (wrist resting beside the cheek, watch at least a fifth of the width).
+- Serif and masthead covers start a little lower so tall brand names are not clipped at the top.
+
+## v23: real-looking people, many angles, distinct templates
+- Why every model photo looked the same: the casting photo (straight-on, waist-up, grey) went in as a reference with "only pose and expression may change", so the engine copied its pose and framing. It is now an identity-only reference: face, hair, skin tone, body type; never its pose, angle, crop, clothes, light or background.
+- Model templates rewritten from the Pinterest boards as real locations with 3 takes each (place, camera angle, moment). Watch: City commute (leaning on a car at golden hour, inside the car on the steering wheel, over-the-shoulder on a crosswalk), Cafe morning (coffee by the window, top-down hands with notebook, side profile laughing), Wrist reach (foreshortened arm, side profile, high angle on the floor). Every category has its own.
+- With a person cast, every other image is a model shot; each model shot gets the next take, and templates rotate, so one shoot shows the same person from many places and angles. Without a template, 6 generic takes (three-quarter, profile, over-the-shoulder, low, high, walking).
+- Realism text replaces the "editorial 85mm portrait" line: candid moment mid-action, not centred or symmetrical, fabric folds, flyaways, real skin, real light falloff, film grain. The prompt ends with who the person is (woman, man...) so the identity never flips with the angle.
+- Product templates now place the product differently: tilt, size, left or right third, floating above its shadow (shoe float, perfume burst, earbuds wave, food burst); the empty-scene prompt keeps that spot free.
+- Live check (cf4b, real watch photo): the new prompts give a golden-hour street shot and a car-interior shot that read as real photos. One car take drifted to a man without a casting reference; fixed by the closing identity line.
