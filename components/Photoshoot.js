@@ -277,7 +277,8 @@ export default function Photoshoot() {
       qa = await eng.qaCheck(file.file, out.blob, ctxExtra.profile, accessCode).catch(() => null);
       // retry when QA fails, or when it only warns but the product clearly drifted
       // people shots must show the product big enough to sell it (a watch at 1% of the frame is not an ad)
-      const minArea = ["model", "ugc"].includes(shot.group) && !["apparel", "footwear"].includes(ctxExtra.profile?.category) ? 2 : 0;
+      const cat0 = ctxExtra.profile?.category;
+      const minArea = !["model", "ugc"].includes(shot.group) || ["apparel", "footwear"].includes(cat0) ? 0 : ["watch", "jewelry", "eyewear"].includes(cat0) ? 2 : 3.5;
       const small = (q) => q && typeof q.product_area === "number" && q.product_area < minArea;
       const bad = (q) => q && (q.verdict === "fail" || q.product_match < 7 || q.product_visible === false || small(q));
       if (bad(qa) && opts.retry && !ctxExtra.promptOverride) {

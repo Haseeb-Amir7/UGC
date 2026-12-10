@@ -6,7 +6,8 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "postinstall": "node scripts/copy-ort.mjs"
+    "postinstall": "node scripts/copy-ort.mjs",
+    "test:prompts": "node tests/prompts-matrix.mjs"
   },
   "dependencies": {
     "@gradio/client": "^2.9.0",

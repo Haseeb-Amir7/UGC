@@ -195,3 +195,15 @@ Style reference (Pinterest and others):
 - Realism text replaces the "editorial 85mm portrait" line: candid moment mid-action, not centred or symmetrical, fabric folds, flyaways, real skin, real light falloff, film grain. The prompt ends with who the person is (woman, man...) so the identity never flips with the angle.
 - Product templates now place the product differently: tilt, size, left or right third, floating above its shadow (shoe float, perfume burst, earbuds wave, food burst); the empty-scene prompt keeps that spot free.
 - Live check (cf4b, real watch photo): the new prompts give a golden-hour street shot and a car-interior shot that read as real photos. One car take drifted to a man without a casting reference; fixed by the closing identity line.
+
+## v24: live perfume test (Pexels 3059609, amber bottle) and the crash it found
+- Live v23 results: Garden light take read as a real golden-hour photo with the right amber bottle and black cap; Ingredient burst template (oranges, wood, petals around the exact bottle) matched the Pinterest look; product lock exact.
+- Bug: the Magazine cover shot crashed ("Cannot read properties of null (reading 'pose')") when a template with takes was active, because the cover has no take. Fixed: the cover always uses its own product-aware pose.
+- New `npm run test:prompts` (tests/prompts-matrix.mjs) builds 22,613 prompts (every category x template x shot group x style x cast x take, plus empty scenes) and fails on any crash, empty text, "undefined"/"null" or hex codes. It reproduces the v23 crash on the old code and passes now.
+
+## v25: natural grip, visible product, readable covers (user review of the live perfume test)
+- Held products (everything not worn or carried) now get a grip rule in every take: one relaxed hand, product upright at chest or face height, front and label to the camera, never dangling at the hip, never tilted away or cut off. Product must be at least a sixth of the width (worn items: a tenth).
+- Awkward takes rewritten (perfume "smelling the wrist", "bottle on the lap", hair "bottle in the other hand", snack "reaching into the pack", ...).
+- QA also fails a deformed grip, a floating product or one dangling low; minimum product area for held products in people shots raised to 3.5%.
+- Live check (cf4b, real amber perfume): garden and balcony takes now hold the bottle at the face and collarbone, front to camera, natural hands. The AI drew its own label on the bottle; hand lock replaces it with the real product in a full shoot.
+- Covers: Playfair Display Black for serif titles and the frame headline, larger script tagline, a soft blurred scrim behind any text block that sits on a light area, and a soft text shadow on all cover text (never on the subject layer).
