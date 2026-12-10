@@ -1,4 +1,5 @@
 "use client";
+import { TEMPLATES } from "@/lib/shared/templates";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ASPECTS, CATEGORIES, STUDIO, ANGLES, UGC, MODEL_OPTIONS, CAST, KID_BLOCKED, ETHNICITY, getCategory, direct, planShots, shotTitle, buildPrompt, fallbackProfile, baseScene } from "@/lib/shared/shoot";
 import { BACKDROPS, getBackdrop } from "@/lib/shared/studio";
@@ -85,10 +86,27 @@ export default function Photoshoot() {
   const [runs, setRuns] = useState([]);       // { id, title, meta, items: [...] }
   const [busy, setBusy] = useState(false);
   const coverNo = useRef(0);
+  const tplNo = useRef({});
   const [styleRef, setStyleRef] = useState(null);       // { style, preview, source }
   const [styleUrl, setStyleUrl] = useState("");
   const [styleBusy, setStyleBusy] = useState(false);
   const styleFile = useRef(null);
+  // art direction for one shot: the user's reference wins, otherwise a category template (Pinterest-researched)
+  async function pickStyle(shot, prof) {
+    if (styleRef?.style) return styleRef.style;
+    if (opts.template === "none") return null;
+    const kind = shot.group === "model" ? "model" : shot.group === "lifestyle" ? "product" : null;
+    if (!kind) return null;
+    const T = await import("@/lib/shared/templates");
+    const { pal } = await (await import("@/lib/engine/shoot")).productCutout(file.file);
+    const palHex = [pal.accent, pal.dark, pal.light].filter(Boolean);
+    const fixed = opts.template && opts.template !== "auto" ? T.templateById(opts.template) : null;
+    if (fixed && fixed.kind === kind) return T.templateStyle(fixed, palHex);
+    const list = T.templatesFor(prof?.category, kind);
+    const n = (tplNo.current[kind] = (tplNo.current[kind] ?? -1) + 1);
+    if (kind === "product" && shot.style?.startsWith("ai") && n % 2 === 1) return null;   // keep the AI director's own ideas in the mix
+    return T.templateStyle(list[n % list.length], palHex);
+  }
   async function loadStyle(src) {
     setStyleBusy(true); setError("");
     try { const eng = await import("@/lib/engine/shoot"); setStyleRef(await eng.readStyle(src, accessCode)); setStyleUrl(""); }
@@ -235,36 +253,43 @@ export default function Photoshoot() {
     if (ctxExtra.castRef && peopleShot(shot, ctxExtra.cast || cast.cast)) { refs.push(ctxExtra.castRef.small); roles.push("model"); }
     if (ctxExtra.setRef) { refs.push(ctxExtra.setRef); roles.push("set"); }
     for (const b of base.slice(1)) if (refs.length < 4) { refs.push(b); roles.push("angle"); }
-    const ctx = { file: file.file, profile: ctxExtra.profile, aspect: opts.aspect, engine: opts.engine, refs, refRoles: roles, modelOpts: cast, accessCode, promptOverride: ctxExtra.promptOverride, lock: opts.lock !== false, puterModel: opts.puterModel, style: styleRef?.style || null };
+    const ctx = { file: file.file, profile: ctxExtra.profile, aspect: opts.aspect, engine: opts.engine, refs, refRoles: roles, modelOpts: cast, accessCode, promptOverride: ctxExtra.promptOverride, lock: opts.lock !== false, puterModel: opts.puterModel, style: await pickStyle(shot, ctxExtra.profile) };
     // hand lock: swap the AI's copy of the product for the real photo, fingers kept on top
-    const WORN = ["apparel", "footwear", "bag", "jewelry"];
+    // hand lock only for things held in the hand: never for worn or carried products (watch, clothes, shoes, bags, jewellery, glasses)
+    const WORN = ["apparel", "footwear", "bag", "jewelry", "watch", "eyewear", "hat"];
     const relock = async (o) => {
       if (o.locked || o.engine === "browser" || shot.group === "angle" || opts.handLock === false || WORN.includes(ctxExtra.profile?.category)) return o;
       try {
         const hl = await import("@/lib/engine/handlock");
         const loc = await hl.locateProduct(file.file, o.blob, ctxExtra.profile, accessCode, eng.shrink);
-        if (!loc || loc.side !== "front") { if (window.__hlDebug) console.error("HL loc", JSON.stringify(loc)); return o; }
+        if (loc) o = { ...o, productBox: loc.box };
+        if (!loc || loc.side !== "front") return o;
         const [W, H] = ASPECTS[opts.aspect].size;
         const { cut } = await eng.productCutout(file.file);
         const r = await hl.handLock({ file: file.file, blob: o.blob, cut, loc, W, H });
-        return r ? { ...o, blob: r.blob, handLocked: r.how, model: `${o.model || o.engine} + real product` } : o;
+        return r ? { ...o, blob: r.blob, handLocked: r.how, model: `${o.model || o.engine} + real product`, productBox: loc.box } : o;
       } catch (e) { console.warn("hand lock skipped:", e.message); return o; }
     };
-    let out = await relock(await eng.makeShot(shot, ctx));
+    // QA judges the raw AI photo (so a missing or tiny product is caught and retried); hand lock runs after
+    let out = await eng.makeShot(shot, ctx);
     let qa = null;
     if (out.engine !== "browser" && !out.locked && opts.qa) {
       qa = await eng.qaCheck(file.file, out.blob, ctxExtra.profile, accessCode).catch(() => null);
       // retry when QA fails, or when it only warns but the product clearly drifted
-      if ((qa?.verdict === "fail" || (qa && qa.product_match < 7)) && opts.retry && !ctxExtra.promptOverride) {
+      const bad = (q) => q && (q.verdict === "fail" || q.product_match < 7 || q.product_visible === false);
+      if (bad(qa) && opts.retry && !ctxExtra.promptOverride) {
         setProgress((p) => ({ ...p, text: `${p.text} · QA: ${qa.defects?.[0] || "mismatch"}, fixing` }));
         try {
-          const again = await relock(await eng.makeShot({ ...shot, seed: shot.seed + 101 }, { ...ctx, promptOverride: `${out.prompt} Important correction: ${qa.fix || "match the reference product exactly"}.` }));
+          const fix = qa.product_visible === false ? "the product is missing or too small: show it large, sharp and clearly visible" : qa.fix || "match the reference product exactly";
+          const again = await eng.makeShot({ ...shot, seed: shot.seed + 101 }, { ...ctx, promptOverride: `${out.prompt} Important correction: ${fix}.` });
           const qa2 = await eng.qaCheck(file.file, again.blob, ctxExtra.profile, accessCode).catch(() => null);
-          if (!qa2 || qa2.product_match >= qa.product_match) { out = again; qa = qa2 || qa; }
+          if (!qa2 || (qa2.product_visible !== false && qa2.product_match >= qa.product_match)) { out = again; qa = qa2 || qa; }
         } catch { /* keep first */ }
       }
     }
-    const item = { id: replaceId || crypto.randomUUID(), shot, ctxRefs: { castRef: ctxExtra.castRef, setRef: ctxExtra.setRef, cast: ctxExtra.cast }, title: shotTitle(shot, ctxExtra.profile), blob: out.blob, url: URL.createObjectURL(out.blob), engine: out.engine, model: out.model, locked: !!out.locked, handLocked: out.handLocked || null,
+    // the real product only goes in when QA saw the AI's copy where it belongs
+    if (!(qa && (qa.product_visible === false || qa.verdict === "fail"))) out = await relock(out);
+    const item = { id: replaceId || crypto.randomUUID(), shot, ctxRefs: { castRef: ctxExtra.castRef, setRef: ctxExtra.setRef, cast: ctxExtra.cast }, title: ctx.style?.template && !ctxExtra.promptOverride ? `${shot.group === "model" ? shotTitle(shot, ctxExtra.profile) : "Template"} · ${ctx.style.summary}` : shotTitle(shot, ctxExtra.profile), blob: out.blob, url: URL.createObjectURL(out.blob), engine: out.engine, model: out.model, locked: !!out.locked, handLocked: out.handLocked || null,
       prompt: out.prompt, qa, aspect: opts.aspect, selected: true, interpretation: shot.interpretation };
     setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: replaceId ? r.items.map((x) => (x.id === replaceId ? item : x)) : [...r.items, item] })));
     // ad variants: reframes, grades and copy versions of this AI photo, made in the browser (no AI call)
@@ -279,16 +304,23 @@ export default function Photoshoot() {
     // editorial cover ads: magazine-style designs on top of the photo (3 layouts for the cover pose, 1 otherwise)
     if (!replaceId && out.engine !== "browser" && opts.covers !== false) {
       try {
-        const [{ makeCover, coverCopy, COVER_LAYOUTS }, { pal }] = await Promise.all([import("@/lib/engine/cover"), eng.productCutout(file.file)]);
-        const st = styleRef?.style;
-        const copy = coverCopy(ctxExtra.profile, name, st?.palette?.length ? { ...pal, accent: st.palette[0] } : pal);
+        const [{ makeCover, coverCopy, COVER_LAYOUTS, paletteRoles }, { pal }] = await Promise.all([import("@/lib/engine/cover"), eng.productCutout(file.file)]);
+        const st = ctx.style;
+        // where the product is, so no cover text, band or numeral ever sits on it
+        let box = out.productBox || null;
+        if (!box && opts.qa !== false) {
+          const loc = await (await import("@/lib/engine/handlock")).locateProduct(file.file, out.blob, ctxExtra.profile, accessCode, eng.shrink).catch(() => null);
+          box = loc?.box || null;
+        }
+        const roles = st?.palette?.length ? paletteRoles(st.palette) : {};
+        const copy = coverCopy(ctxExtra.profile, name, { ...pal, ...Object.fromEntries(Object.entries(roles).filter(([, v]) => v)) }, st?.headline);
         const isCover = shot.group === "model" && shot.style === "cover";
         const ordered = st ? [...COVER_LAYOUTS.filter((l) => l.id === st.layout), ...COVER_LAYOUTS.filter((l) => l.id !== st.layout)] : COVER_LAYOUTS;
-        const layouts = isCover ? ordered : [st ? ordered[0] : ordered[coverNo.current % ordered.length]];
+        const layouts = isCover ? ordered.slice(0, 3) : [st?.layout ? ordered[0] : ordered[coverNo.current % ordered.length]];
         const cItems = [];
         for (const l of layouts) {
           coverNo.current++;
-          const b = await makeCover(out.blob, copy, { layout: l.id, number: coverNo.current, depth: peopleShot(shot, ctxExtra.cast || cast.cast) || isCover });
+          const b = await makeCover(out.blob, copy, { layout: l.id, number: coverNo.current, depth: peopleShot(shot, ctxExtra.cast || cast.cast) || isCover, avoid: box });
           cItems.push({ id: crypto.randomUUID(), variant: true, cover: true, parent: item.id, shot, title: `${item.title} · ${l.label}`, blob: b, url: URL.createObjectURL(b), engine: "cover", model: "browser", prompt: out.prompt, aspect: opts.aspect, selected: true });
         }
         setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: [...r.items, ...cItems] })));
@@ -299,7 +331,7 @@ export default function Photoshoot() {
 
   async function run() {
     if (!file) { setError("Add a product photo first (the + button)."); return; }
-    setError(""); setBusy(true); setPop(null); stop.current = false;
+    setError(""); setBusy(true); setPop(null); tplNo.current = {}; stop.current = false;
     let p = profile, d = dir;
     if (!p || analysis.status !== "done") { setProgress({ text: "Analysing your product", done: 0, total: 0 }); ({ p, d } = await analyze()); }
     const sel2 = p === profile ? selection : Object.fromEntries(Object.entries({ studio: d.studio, angles: d.angles, lifestyle: d.lifestyle, model: d.model, ugc: d.ugc }).map(([g, v]) => [g, on[g] ? v : []]));
@@ -603,8 +635,18 @@ export default function Photoshoot() {
             </Chip>
 
             <input ref={styleFile} type="file" accept="image/*" hidden data-testid="style-file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) loadStyle({ file: f }); }} />
-            <Chip pop={pop} onToggle={togglePop} id="style" label="Style" value={styleBusy ? "Reading…" : styleRef ? "Reference" : "Auto"} wide>
+            <Chip pop={pop} onToggle={togglePop} id="style" label="Style" value={styleBusy ? "Reading…" : styleRef ? "Reference" : opts.template && !["auto", "none"].includes(opts.template) ? "Template" : opts.template === "none" ? "Off" : "Auto"} wide>
               <div className="styleref">
+                <b className="styleref-h">Template</b>
+                <p className="hint">{profile ? `Ad templates for ${profile.category.replace("_", " ")}, based on the top ads on Pinterest. Auto mixes them across the shoot.` : "Templates fit your product after the first Generate. Auto picks them for you."}</p>
+                <div className="tpl-chips" role="radiogroup" aria-label="Template">
+                  {[{ id: "auto", name: "Auto" }, ...(TEMPLATES[profile?.category] || (profile ? TEMPLATES.other : [])), { id: "none", name: "No template" }].map((t) => (
+                    <button key={t.id} type="button" role="radio" aria-checked={(opts.template || "auto") === t.id} data-testid={`tpl-${t.id}`} className={`chip2 ${(opts.template || "auto") === t.id ? "on" : ""}`} onClick={() => setOpts((o) => ({ ...o, template: t.id }))}>
+                      {t.name}{t.kind ? <small> · {t.kind === "model" ? "model" : "product"}</small> : null}
+                    </button>
+                  ))}
+                </div>
+                <b className="styleref-h">Or copy a look you like</b>
                 <p className="hint">Paste a Pinterest pin or any ad you like. The AI copies its look (set, colours, light, pose, props) into new, original photos of your product. The reference picture itself is never reused.</p>
                 <div className="styleref-row">
                   <input type="url" inputMode="url" placeholder="https://www.pinterest.com/pin/…" value={styleUrl} onChange={(e) => setStyleUrl(e.target.value)} data-testid="style-url" aria-label="Reference link" />

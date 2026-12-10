@@ -162,3 +162,22 @@ Style reference (Pinterest and others):
 - "Style" chip in the composer: paste a pin link (pin.it links too) or upload a screenshot. `/api/shoot/style` reads the page's preview image (og:image or i.pinimg.com), a free vision model returns art direction JSON (set, light, palette, props, camera, pose, mood, cover layout).
 - Every prompt (and product-lock scene) gets an "Art direction" line; cover ads use the reference's layout first and its main colour as accent.
 - The reference picture is only analysed, never reused or composited, so the ads stay original.
+
+## v20: worn products (watch case from the live site)
+- Live bug: for a watch, the cover pose said "hold the product beside the cheek", so the AI drew no watch; the vision model then boxed a shirt detail, hand lock pasted a tiny watch there, and QA (run after hand lock) scored 10/10.
+- Cover pose and hero framing now follow how the product is used: watch on the raised wrist beside the face (dial to camera), eyewear worn, jewellery worn with a hand near it, shoes worn with a leg toward camera, bags carried at chest height, clothes worn three-quarter.
+- QA now runs on the raw AI photo, before hand lock, and reports `product_visible` and `product_area`; a missing or tiny product is a fail and triggers one retry with "show it large and clearly visible". Hand lock only runs if QA passed.
+- Hand lock is off for worn or carried products (watch, eyewear, jewellery, clothes, shoes, bags, hats) and rejects a located box smaller than 2% of the frame or with a shape unlike the product.
+- Serif cover numeral moved low right and smaller, so it never sits on the face or body.
+- Verified on the live engine (cf4b) with the new watch prompt: the watch is worn, large and correct next to the face.
+
+## v21: Pinterest-researched templates per product
+- Research (Dec 10, Pinterest search boards): luxury watch, perfume, skincare, sneaker, jewelry, clothing, snack and earbud ad posters. Patterns are written down as art direction only; no pin image is used.
+- `lib/shared/templates.js`: 15 categories, 2 to 5 templates each, each with set, light, props, camera, pose and wardrobe (for model templates), palette (or the product's own colours), mood, first cover layout and a fallback headline.
+  - Watch: Spotlight luxe (navy silk, spotlight), Stone pedestal, Golden dune, Wrist reach (arm toward camera, ivory blazer), Shirt cuff (white shirt, dark suit).
+  - Others: perfume ingredient burst, flower podium, red spotlight, glamour portrait; skincare water splash, botanical shelf, glow cover, sunny beach; sneaker mid-air float, podium, street jump; jewelry satin close-up, neckline portrait; food ingredient burst, snack table, big bite; earbuds flow waves, clean pastel, in the moment; and more.
+- Auto mode: model shots rotate the category's model templates, lifestyle shots alternate templates and the AI director's own ideas. UGC and studio shots keep their own look. A pin reference (Style chip) still wins over templates. Pick a fixed template or "No template" in the Style chip after the first Generate.
+- Model look: template wardrobe replaces the default "minimal outfit" unless the user chose a Look.
+- Prompts now name colours in words (navy, gold, cream) instead of hex codes; empty product-lock scenes strip any product words from the template.
+- Two new cover layouts from the research: Ghost word (huge translucent brand word behind the subject, headline top-left, feature-icon strip) and Bold promo (big condensed headline, starburst badge, diagonal accent band).
+- No cover element ever covers the product: covers get the product's box (from product lock, hand lock or one Flash-Lite locate call) and every text block, band, numeral and badge moves to a free spot or is dropped. Checked on the live watch photo: the watch stays clear in all 5 layouts.

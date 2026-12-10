@@ -16,9 +16,8 @@ let failed = 0;
 for (const c of cases) {
   const t0 = Date.now();
   const page = await browser.newPage();
-  await page.evaluateOnNewDocument(() => { window.__hlDebug = 1; });
   if (c.puterStub) await page.evaluateOnNewDocument(() => {
-    window.__puterCalls = []; window.__hlDebug = 1;
+    window.__puterCalls = [];
     window.puter = { ai: { txt2img: async (prompt, o) => {
       window.__puterCalls.push({ model: o.model, refs: (o.input_images || []).length, scene: /empty|no products/i.test(prompt) });
       const c = document.createElement("canvas"); c.width = 800; c.height = 1000; const x = c.getContext("2d");
@@ -129,6 +128,16 @@ for (const c of cases) {
       console.log(`[${c.id}] video made from the photoshoot, download link: ${dl}`);
     }
     if (c.puterStub) { const calls = await page.evaluate(() => window.__puterCalls); console.log(`[${c.id}] puter calls:`, JSON.stringify(calls)); if (!calls.length || calls.some((k) => k.model !== c.puterModelExpect)) throw new Error("puter model not used"); }
+    if (c.tplPick) {
+      await page.click('[data-testid="pop-style"]');
+      await page.waitForSelector(`[data-testid="tpl-${c.tplPick}"]`, { timeout: 10000 });
+      const names = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="tpl-"]')].map((b) => b.textContent));
+      await page.click(`[data-testid="tpl-${c.tplPick}"]`);
+      const on = await page.evaluate((id) => document.querySelector(`[data-testid="tpl-${id}"]`).getAttribute("aria-checked"), c.tplPick);
+      console.log(`[${c.id}] templates: ${names.join(" | ")} -> picked ${c.tplPick}: ${on}`);
+      if (on !== "true") throw new Error("template not selected");
+      await page.keyboard.press("Escape");
+    }
     console.log(`PASS ${c.id} (${((Date.now() - t0) / 1000).toFixed(1)}s) ${shots.length} images`);
   } catch (e) {
     failed++; console.log(`FAIL ${c.id}: ${e.message}`, e.stack?.split("\n").slice(0,4).join(" | "));

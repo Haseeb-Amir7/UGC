@@ -16,7 +16,9 @@ export async function POST(req) {
   let profile; try { profile = normalizeProfile(JSON.parse(String(form.get("profile") || "{}"))); } catch { profile = normalizeProfile(null); }
   const { data, provider, attempts } = await visionJson([await fileToImage(ref), await fileToImage(gen)], qaPrompt(profile), validateQa, "light");
   if (!data) return Response.json({ qa: null, source: "none", attempts });
-  const qa = { product_match: Math.max(0, Math.min(10, data.product_match)), realism: Math.max(0, Math.min(10, Number(data.realism) || 0)), text_ok: data.text_ok ?? null,
-    defects: (Array.isArray(data.defects) ? data.defects : []).slice(0, 5).map((d) => String(d).slice(0, 80)), verdict: data.verdict, fix: String(data.fix || "").slice(0, 160) };
+  const visible = data.product_visible !== false && !(typeof data.product_area === "number" && data.product_area < 0.8);
+  const qa = { product_visible: visible, product_area: typeof data.product_area === "number" ? data.product_area : null,
+    product_match: visible ? Math.max(0, Math.min(10, data.product_match)) : 0, realism: Math.max(0, Math.min(10, Number(data.realism) || 0)), text_ok: data.text_ok ?? null,
+    defects: (Array.isArray(data.defects) ? data.defects : []).slice(0, 5).map((d) => String(d).slice(0, 80)), verdict: visible ? data.verdict : "fail", fix: String(data.fix || "").slice(0, 160) };
   return Response.json({ qa, source: provider });
 }

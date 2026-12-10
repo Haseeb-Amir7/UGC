@@ -856,3 +856,6 @@ html.lenis, html.lenis body { height: auto; }
 .styleref-card small { color: var(--muted); line-height: 1.35; }
 .styleref-card .sw { display: flex; gap: 4px; } .styleref-card .sw i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,.1); }
 .linkbtn { justify-self: start; background: none; border: 0; padding: 0; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; color: var(--muted); }
+.styleref-h { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.tpl-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 168px; overflow: auto; }
+.tpl-chips small { opacity: .6; font-weight: 400; }
