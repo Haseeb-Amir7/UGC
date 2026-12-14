@@ -16,7 +16,7 @@ export async function POST(req) {
   const form = await req.formData().catch(() => null);
   const prompt = String(form?.get("prompt") || "").trim();
   const width = Math.round(Number(form?.get("width")) / 16) * 16, height = Math.round(Number(form?.get("height")) / 16) * 16;
-  if (!prompt || prompt.length > 3000) return Response.json({ error: "prompt required (max 3000 chars)" }, { status: 400 });
+  if (!prompt || prompt.length > 6000) return Response.json({ error: "prompt required (max 6000 chars)" }, { status: 400 });
   if (!(width >= 256 && width <= 1536 && height >= 256 && height <= 1536)) return Response.json({ error: "width/height 256..1536" }, { status: 400 });
   const refs = [];
   for (let i = 0; i < 4; i++) {

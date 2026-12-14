@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./studio-fx.css";
 import AppShell from "@/components/AppShell";
 
 export const metadata = {

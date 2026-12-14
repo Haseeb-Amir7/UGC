@@ -116,6 +116,16 @@ for (const c of cases) {
       await page.click(".proj-open");
       await page.waitForFunction((n) => document.querySelectorAll('[data-testid="shot"]').length === n, { timeout: 10000 }, shots.length);
       console.log(`[${c.id}] save + reload + open project: ${shots.length} images restored`);
+      if (c.dashboard) {
+        await page.goto(`${BASE}/dashboard`, { waitUntil: "networkidle0" });
+        await page.waitForSelector('[data-testid="dash-project"]', { timeout: 10000 });
+        const stat = await page.$eval('[data-testid="dash-stat-projects"] b', (e) => e.textContent);
+        await page.waitForFunction(() => document.querySelector('[data-testid="dash-credits"]')?.textContent.includes("credits left"), { timeout: 10000 });
+        await page.screenshot({ path: path.join(OUT, `${c.id}_dashboard.png`) });
+        await page.click('[data-testid="dash-project"] .dk-open');
+        await page.waitForFunction((n) => location.pathname === "/studio" && document.querySelectorAll('[data-testid="shot"]').length === n, { timeout: 15000 }, shots.length);
+        console.log(`[${c.id}] dashboard: ${stat} project listed, Open restored ${shots.length} images in the studio`);
+      }
     }
     if (c.toVideo) {
       await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click('[data-testid="to-video"]')]);

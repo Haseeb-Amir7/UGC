@@ -6,7 +6,7 @@ import { TEMPLATES, templatesFor, templateStyle } from "../lib/shared/templates.
 let n = 0, bad = 0;
 const check = (label, p) => {
   n++;
-  if (!p || p.length < 80 || /undefined|null|\[object|NaN/.test(p) || /#[0-9a-f]{6}\b/i.test(p)) { bad++; console.log("BAD", label, "\n  ", String(p).slice(0, 300)); }
+  if (!p || p.length < 80 || p.length > 2900 || /undefined|null|\[object|NaN/.test(p) || /#[0-9a-f]{6}\b/i.test(p)) { bad++; console.log("BAD", label, "\n  ", String(p).slice(0, 300)); }
 };
 const casts = ["woman", "man", "girl", "couple", "kid", "hands"];
 for (const c of CATEGORIES) {

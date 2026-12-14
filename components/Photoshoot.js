@@ -124,7 +124,11 @@ export default function Photoshoot() {
 
   useEffect(() => {
     fetch("/api/status").then((r) => r.json()).then(setStatus).catch(() => {});
-    import("@/lib/engine/store").then((m) => m.listProjects().then(setProjects)).catch(() => {});
+    import("@/lib/engine/store").then(async (m) => {
+      const list = await m.listProjects(); setProjects(list);
+      const h = await m.takeHandoff("open").catch(() => null); // dashboard "Open" hands a project id over
+      const p = h && list.find((x) => x.id === h.projectId); if (p) loadProject(p);
+    }).catch(() => {});
     try { setAccessCode(localStorage.getItem("ugc-access") || ""); } catch {}
   }, []);
   useEffect(() => { document.querySelector(".cscroll")?.scrollTo({ top: 0, behavior: "smooth" }); }, [runs.length, analysis.status]);

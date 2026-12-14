@@ -5,6 +5,7 @@ import { LOOKS, pexels, LooksGallery, Pricing } from "@/components/Landing";
 import Phone, { CLIPS } from "@/components/home/Phone";
 
 const HeroGL = dynamic(() => import("@/components/home/HeroGL"), { ssr: false });
+const Stage3D = dynamic(() => import("@/components/home/Stage3D"), { ssr: false });
 
 const CASTS = [["girl", "Girl"], ["woman", "Woman"], ["man", "Man"], ["boy", "Boy"], ["hands", "Hands only"], ["none", "No model"]];
 const RATIOS = ["9:16", "4:5", "1:1", "16:9"];
@@ -50,7 +51,7 @@ function Composer() {
           <label className="hc-sel"><span>Model</span><select value={cast} onChange={(e) => setCast(e.target.value)}>{CASTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <div className="hc-seg" role="radiogroup" aria-label="Format">{RATIOS.map((r) => <button key={r} type="button" role="radio" aria-checked={ratio === r} className={ratio === r ? "on" : ""} onClick={() => setRatio(r)}>{r}</button>)}</div>
         </div>
-        <button type="button" className="h-btn dark" onClick={go} disabled={going} data-testid="home-go">{going ? "Opening studio…" : "Generate free"}<span aria-hidden="true">→</span></button>
+        <button type="button" className="h-btn dark magnetic" onClick={go} disabled={going} data-testid="home-go">{going ? "Opening studio…" : "Generate free"}<span aria-hidden="true">→</span></button>
       </div>
       {err && <p className="hc-err" role="alert">{err}</p>}
       <div className="hc-try"><span>Try</span>{TRY.map((t) => <button key={t} type="button" onClick={() => setPrompt(t)}>{t}</button>)}</div>
@@ -81,6 +82,37 @@ function PhoneStage() {
         <div className="chip-float f3"><span className="ok">✓</span> QA 9/10 product match</div>
       </div>
     </div>
+  );
+}
+
+// pinned 3D studio: a real-time product on a turntable; scrolling walks through the shoot
+const BEATS = [
+  ["Your product, on set", "Drop one photo. We read the label, shape and colours so the product stays yours."],
+  ["Lit like a real studio", "Soft key light, real shadows and reflections, close-ups that show the detail."],
+  ["Every angle covered", "Front, side, top-down and in-hand shots with one consistent model."],
+  ["Ready to post", "Covers, feed and story crops and video ads for TikTok, Reels and Meta."],
+];
+function StudioStage() {
+  const [step, setStep] = useState(0);
+  const [show, setShow] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => { // mount WebGL only when the section is near
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setShow(true); io.disconnect(); } }, { rootMargin: "60% 0px" });
+    io.observe(ref.current); return () => io.disconnect();
+  }, []);
+  return (
+    <section className="st" data-stage ref={ref} id="stage" aria-label="The studio in 3D">
+      <div className="st-pin">
+        <div className="st-canvas">{show && <Stage3D onStep={setStep} />}</div>
+        <div className="st-hud" aria-hidden="true"><span className="mono-cap">Live 3D</span><span className="mono-cap">Drag your cursor to orbit</span></div>
+        <div className="st-copy">
+          <span className="h-eyebrow">The studio</span>
+          <h2>One photo in. <span className="serif">A whole shoot</span> out.</h2>
+          <ol className="st-steps">{BEATS.map(([t, d], i) => <li key={t} className={i === step ? "on" : ""}><span>0{i + 1}</span><div><b>{t}</b><p>{d}</p></div></li>)}</ol>
+        </div>
+        <div className="st-meter" aria-hidden="true">{BEATS.map((_, i) => <i key={i} className={i <= step ? "on" : ""} />)}</div>
+      </div>
+    </section>
   );
 }
 
@@ -138,7 +170,7 @@ function Story() {
 function VideoWall() {
   return (
     <section className="h-sec wall" id="ads">
-      <div className="h-head"><span className="h-eyebrow">Ads</span><h2>Ads that feel like a creator made them</h2><p className="h-lede">Phone-shot looks, real-feeling people and your product front and centre. These clips show the style; your ads are generated around your own product.</p></div>
+      <div className="h-head"><span className="h-eyebrow">Ads</span><h2>Ads that feel like a <span className="serif">creator</span> made them</h2><p className="h-lede">Phone-shot looks, real-feeling people and your product front and centre. These clips show the style; your ads are generated around your own product.</p></div>
       <div className="wall-row" tabIndex={0} aria-label="Example ad styles, scroll sideways">
         {CLIPS.slice(3).map((c, i) => <div key={c.id} className="wall-item" style={{ "--d": `${i * 0.12}s` }}><Phone clip={c} /><span className="wall-tag">{c.tag}</span></div>)}
       </div>
@@ -193,6 +225,13 @@ export default function Home() {
         gsap.from([".h-pill", ".h-sub", ".h-composer"], { y: 24, opacity: 0, duration: 0.9, ease: "power3.out", stagger: 0.12, delay: 0.35 });
         gsap.from(".stage .phone", { y: 80, opacity: 0, rotateY: 0, duration: 1.2, ease: "power3.out", stagger: 0.12, delay: 0.4 });
         gsap.to(".stage-rig", { yPercent: -12, ease: "none", scrollTrigger: { trigger: ".h-hero", start: "top top", end: "bottom top", scrub: true } });
+        gsap.to(".scroll-bar", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: 0.3 } });
+        gsap.utils.toArray(".h-head h2").forEach((el) => gsap.from(el, { clipPath: "inset(0 0 100% 0)", yPercent: 30, duration: 1.1, ease: "power4.out", scrollTrigger: { trigger: el, start: "top 88%" } }));
+        const skew = gsap.quickTo(".mq", "skewX", { duration: 0.5, ease: "power3" });
+        ScrollTrigger.create({ onUpdate: (st) => skew(gsap.utils.clamp(-8, 8, st.getVelocity() / -300)) });
+        gsap.utils.toArray(".mq-card").forEach((el) => gsap.fromTo(el, { rotateY: -14, transformPerspective: 900 }, { rotateY: 14, transformPerspective: 900, ease: "none", scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: true } }));
+        gsap.from(".faq details", { y: 24, opacity: 0, stagger: 0.07, duration: 0.7, ease: "power3.out", scrollTrigger: { trigger: ".faq", start: "top 85%" } });
+        gsap.from(".cmp tbody tr", { x: -30, opacity: 0, stagger: 0.06, duration: 0.7, ease: "power3.out", scrollTrigger: { trigger: ".cmp", start: "top 85%" } });
         gsap.utils.toArray(".reveal").forEach((el) => gsap.from(el, { y: 40, opacity: 0, duration: 0.9, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 85%" } }));
         gsap.utils.toArray(".bento .bc").forEach((el, i) => gsap.from(el, { y: 50, opacity: 0, rotateX: 8, duration: 0.8, ease: "power3.out", delay: (i % 3) * 0.08, scrollTrigger: { trigger: el, start: "top 88%" } }));
         gsap.from(".wall-item", { y: 90, opacity: 0, duration: 1, ease: "power3.out", stagger: 0.1, scrollTrigger: { trigger: ".wall-row", start: "top 85%" } });
@@ -202,16 +241,17 @@ export default function Home() {
     return () => { cancelAnimationFrame(raf); lenis?.destroy(); ctx?.revert(); };
   }, []);
   // tilt on hover for feature cards (pointer devices only)
-  const tilt = (e) => { const el = e.currentTarget, r = el.getBoundingClientRect(); el.style.setProperty("--tx", `${((e.clientY - r.top) / r.height - 0.5) * -6}deg`); el.style.setProperty("--ty", `${((e.clientX - r.left) / r.width - 0.5) * 8}deg`); };
+  const tilt = (e) => { const el = e.currentTarget, r = el.getBoundingClientRect(); el.style.setProperty("--mx", `${e.clientX - r.left}px`); el.style.setProperty("--my", `${e.clientY - r.top}px`); el.style.setProperty("--tx", `${((e.clientY - r.top) / r.height - 0.5) * -6}deg`); el.style.setProperty("--ty", `${((e.clientX - r.left) / r.width - 0.5) * 8}deg`); };
   const untilt = (e) => { e.currentTarget.style.setProperty("--tx", "0deg"); e.currentTarget.style.setProperty("--ty", "0deg"); };
   const words = (s) => s.split(" ").map((w, i, all) => <span key={i}><span className="wm"><span className="w">{w}</span></span>{i < all.length - 1 ? " " : ""}</span>);
 
   return (
     <div className="home" ref={root}>
+      <div className="scroll-bar" aria-hidden="true" />
       <header className="h-nav">
         <Logo />
-        <nav aria-label="Main"><a href="#how">How it works</a><a href="#ads">Ads</a><a href="#examples">Examples</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
-        <a href="/studio" className="h-btn dark sm">Open studio</a>
+        <nav aria-label="Main"><a href="/dashboard">Dashboard</a><a href="#stage">Studio</a><a href="#how">How it works</a><a href="#ads">Ads</a><a href="#examples">Examples</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+        <a href="/studio" className="h-btn dark sm magnetic">Open studio</a>
       </header>
 
       <section className="h-hero">
@@ -229,12 +269,14 @@ export default function Home() {
 
       <Marquee />
 
+      <StudioStage />
+
       <Story />
 
       <VideoWall />
 
       <section className="h-sec" id="features">
-        <div className="h-head reveal"><span className="h-eyebrow">What you get</span><h2>A full creative team in one upload</h2></div>
+        <div className="h-head reveal"><span className="h-eyebrow">What you get</span><h2>A full creative team in <span className="serif">one upload</span></h2></div>
         <div className="bento">
           {FEATURES.map((f) => <article key={f.t} className={`bc ${f.big ? "big" : ""}`} onPointerMove={tilt} onPointerLeave={untilt}><b className="bc-k">{f.k}</b><h3>{f.t}</h3><p>{f.d}</p></article>)}
         </div>
@@ -262,8 +304,8 @@ export default function Home() {
       <section className="h-cta">
         <div className="h-cta-inner">
           <div className="cta-phones" aria-hidden="true">{CLIPS.slice(6, 9).map((c) => <Phone key={c.id} clip={c} />)}</div>
-          <h2>Your next 100 ads are one photo away.</h2>
-          <a href="/studio" className="h-btn lime">Start free<span aria-hidden="true">→</span></a>
+          <h2>Your next 100 ads are <span className="serif">one photo</span> away.</h2>
+          <a href="/studio" className="h-btn lime magnetic">Start free<span aria-hidden="true">→</span></a>
         </div>
       </section>
 

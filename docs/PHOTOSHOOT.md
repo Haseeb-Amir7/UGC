@@ -222,3 +222,17 @@ Style reference (Pinterest and others):
 - Template wardrobe rewritten (perfume night out: buttoned long-sleeve satin blouse and tailored trousers; garden: long-sleeve linen midi dress; skincare: crew-neck knit; jewellery: high-neck blouse; beach and poolside takes moved to a promenade and a garden terrace).
 - Product checks: QA must be strict on cap, label, logo, words and shape (an invented or different label scores 6 or lower); people shots need 8/10, otherwise one retry and then a swap to an exact product-lock shot.
 - Live check on the engine with three real products (amber perfume, olive soap, black-dial watch): modest outfits, one hand on the product, natural poses, products recognisable.
+
+## v28: no model / custom prompt generated nothing (live v27)
+- Cause (confirmed on the live route and in the Vercel request log): `/api/shoot/image` rejected prompts over 3000 characters with HTTP 400. v23 to v27 added realism, modesty, one-hand and identity rules; with a casting reference, the user's own prompt or a QA correction, model and custom-prompt shots went over 3000 and every one of them failed, while studio and product-lock shots (short prompts) still worked. Live check: a 3135-character prompt returns 400 "prompt required (max 3000 chars)".
+- Fixes: the same rules rewritten shorter (longest prompt now 2365 characters across all 857 category/template/pose combinations, was 3044); the route accepts up to 6000 and `fitPrompt` trims at a sentence boundary to 2900 before any engine; the prompt matrix test now fails anything over 2900.
+- Slow free engine: a Cloudflare call now gives up after 85 s (was 110 s) so the next engine gets a turn, and the browser waits up to 240 s (was 170 s) before reporting "busy".
+
+## v29: light studio redesign, 3D stage, dashboard
+- Keeps the light "studio paper" theme (warm paper, ink, lime). New layer in `app/studio-fx.css`.
+- `components/home/Stage3D.js`: real-time three.js product on a turntable (lathe bottle, physical glass, soft shadows, light beam, dust). Pinned 420vh section `#stage`; scroll drives a 4-beat camera, cursor orbits. Mounted only near the viewport, paused off-screen and on hidden tabs, one static frame with reduced motion.
+- `components/fx/Cursor.js`: custom cursor and magnetic buttons (fine pointers only, off with reduced motion).
+- Landing motion: scroll progress bar, heading clip reveals, velocity skew on the marquee, 3D card swing, staggered FAQ/compare rows, bento spotlight.
+- `/dashboard` (`components/Dashboard.js`): live data from IndexedDB (saved shoots, images, video ads) and `/api/credits` (credit dial, engine status). "Open" hands the project id to the studio through `setHandoff({ projectId }, "open")`.
+- Page transitions on every app page and image entrance animation on generated shots.
+- e2e: `dashboard: true` case option checks the listing and the Open hand-off.
