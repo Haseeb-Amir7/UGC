@@ -1,4 +1,5 @@
 import { checkAccess } from "@/lib/server/env";
+import { brainOf } from "@/lib/shared/brains";
 import { completeJson } from "@/lib/server/llm";
 import { HEADLINES } from "@/lib/shared/studio";
 import { SYSTEM, LANG_NAMES, STRUCTURES, llmPrompt, validatePlan, normalizePlan, templateDirections, checkScript, wordCount } from "@/lib/shared/copy";
@@ -14,6 +15,7 @@ export async function POST(req) {
   if (denied) return denied;
   const b = await req.json().catch(() => null);
   if (!b) return Response.json({ error: "bad JSON" }, { status: 400 });
+  const brain = brainOf(b.brain);
   const lang = ["en", "ur", "hi"].includes(b.lang) ? b.lang : null;
   if (!lang) return Response.json({ error: "lang must be en, ur or hi" }, { status: 400 });
 
@@ -29,7 +31,7 @@ export async function POST(req) {
       if (!Array.isArray(d.headlines) || d.headlines.length < 3) throw new Error("need 3");
       d.headlines.forEach((h) => { if (typeof h !== "string" || !h.trim() || wordCount(h) > 6) throw new Error("bad headline"); checkScript(h, lang); });
     };
-    const { data, provider, attempts } = await completeJson(messages, validate, { task: "fast", temperature: 0.9, maxTokens: 200 });
+    const { data, provider, attempts } = await completeJson(messages, validate, { task: "fast", temperature: 0.9, maxTokens: 200, brain });
     if (data) return Response.json({ headlines: data.headlines.slice(0, 3).map((h) => h.trim().replace(/^["'“]|["'”.]$/g, "")), source: `llm:${provider}`, attempts });
     const pool = HEADLINES[lang]; const o = name.length % pool.length;
     return Response.json({ headlines: [0, 1, 2].map((i) => pool[(o + i) % pool.length]), source: "template", attempts });
@@ -48,7 +50,7 @@ export async function POST(req) {
       if (d.scenes.reduce((a, s) => a + wordCount(s.voice || ""), 0) > maxWords + 1) throw new Error("still too long");
       d.scenes.forEach((s) => checkScript(s.voice, lang));
     };
-    const { data, provider, attempts } = await completeJson(messages, validate, { task: "fast", temperature: 0.4, maxTokens: 700 });
+    const { data, provider, attempts } = await completeJson(messages, validate, { task: "fast", temperature: 0.4, maxTokens: 700, brain });
     if (!data) return Response.json({ scenes: null, source: null, attempts });
     const out = data.scenes.map((s, i) => ({ ...s, on_screen: ["intro", "cta"].includes(scenes[i].purpose) ? scenes[i].on_screen : s.on_screen || "" }));
     return Response.json({ scenes: out, source: `llm:${provider}`, attempts });
@@ -62,7 +64,7 @@ export async function POST(req) {
   const angle = b.angle || null;
 
   const messages = [{ role: "system", content: SYSTEM }, { role: "user", content: llmPrompt(product, lang, duration, 3, angle, cta) }];
-  const { data, provider, attempts } = await completeJson(messages, (d) => validatePlan(d, duration, lang));
+  const { data, provider, attempts } = await completeJson(messages, (d) => validatePlan(d, duration, lang), { brain });
   if (data) return Response.json({ plan: normalizePlan(data, product, lang, cta), source: `llm:${provider}`, attempts });
   return Response.json({ plan: templateDirections(product, lang, duration, cta, angle), source: "template", attempts });
 }

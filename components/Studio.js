@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+const savedBrain = () => { try { return localStorage.getItem("lumio.brain") || "auto"; } catch { return "auto"; } };
 import Segmented from "./Segmented";
 import { LANGUAGES, DURATIONS, ASPECTS, PREFERENCES, ANGLES, STATUS_LABELS, STATUS_ORDER, VOICE_MODES } from "@/lib/ui/options";
 import { VOICES, DEFAULT_VOICE, DEFAULT_TONE } from "@/lib/shared/voices";
@@ -131,7 +132,7 @@ export default function Studio() {
     setHeadlineIdeas({ busy: true, list: [], msg: "" });
     try {
       const r = await fetch("/api/script", { method: "POST", headers: { "Content-Type": "application/json", ...(form.accessCode ? { "x-access-code": form.accessCode } : {}) },
-        body: JSON.stringify({ mode: "headline", lang: opts.lang, product: { name: form.name, description: form.description } }) });
+        body: JSON.stringify({ mode: "headline", lang: opts.lang, brain: savedBrain(), product: { name: form.name, description: form.description } }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
       setHeadlineIdeas({ busy: false, list: j.headlines, msg: j.source === "template" ? "No script AI available: built-in suggestions." : "" });

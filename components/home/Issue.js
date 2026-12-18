@@ -11,10 +11,19 @@ const BEATS = [
   ["The video issue", "Every spread becomes a 9:16 ad with captions, music and voice, ready to post."],
 ];
 
-export function Cover({ img = px(TUB.hold, 1000), compact, head = <>Your daily<br /><i>ritual</i></>, alt = "Cover photo: a model holding a white supplement tub" }) {
+export function Cover({ img = px(TUB.hold, 1000), compact, live, head = <>Your daily<br /><i>ritual</i></>, alt = "Cover photo: a model holding a white supplement tub" }) {
+  // live: the cover swaps to the visitor's own product the moment they drop a photo in the hero
+  const [mine, setMine] = useState(null);
+  useEffect(() => {
+    if (!live) return;
+    const on = (e) => setMine(e.detail?.url || null);
+    window.addEventListener("lumio:product", on);
+    return () => window.removeEventListener("lumio:product", on);
+  }, [live]);
   return (
-    <div className={`mz-cover ${compact ? "sm" : ""}`}>
+    <div className={`mz-cover ${compact ? "sm" : ""} ${mine ? "mine" : ""}`} data-testid={live ? "hero-cover" : undefined}>
       <img src={img} alt={alt} />
+      {mine && <div className="mz-mine" key={mine}><img src={mine} alt="Your product on the cover" /><span className="mz-mine-tag">Your product · live preview</span></div>}
       <div className="mz-mast">Lumio</div>
       <div className="mz-issue"><span>Issue Nº 01</span><span>The product issue</span><span>Free</span></div>
       <ul className="mz-lines">
@@ -22,7 +31,7 @@ export function Cover({ img = px(TUB.hold, 1000), compact, head = <>Your daily<b
         <li><b>Same face,</b><br />every shot</li>
         <li><i>Inside:</i> the<br />video issue</li>
       </ul>
-      <div className="mz-head">{head}</div>
+      <div className="mz-head">{mine ? <>Your product,<br /><i>on the cover.</i></> : head}</div>
       <div className="mz-code" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ width: `${1 + ((i * 7) % 4)}px` }} />)}</div>
     </div>
   );
@@ -50,7 +59,20 @@ export default function Issue() {
           .to({}, { duration: 0.6 });
       }, sec);
     })();
-    return () => { alive = false; ctx?.revert(); };
+    // drag the magazine sideways to turn its pages (moves the scroll position the pages are tied to)
+    const st = sec.current.querySelector(".mz-stage");
+    let d = null;
+    const down = (e) => { if (e.button) return; d = { x: e.clientX, y: window.scrollY }; st.setPointerCapture(e.pointerId); st.classList.add("grab"); };
+    const move = (e) => {
+      if (!d) return;
+      const per = (sec.current.offsetHeight - window.innerHeight) / Math.max(320, st.clientWidth * 1.6);
+      const to = d.y + (d.x - e.clientX) * per;
+      if (window.__lenis) window.__lenis.scrollTo(to, { immediate: true }); else window.scrollTo(0, to);
+    };
+    const up = () => { d = null; st.classList.remove("grab"); };
+    st.addEventListener("pointerdown", down); st.addEventListener("pointermove", move);
+    st.addEventListener("pointerup", up); st.addEventListener("pointercancel", up);
+    return () => { alive = false; ctx?.revert(); st.removeEventListener("pointerdown", down); st.removeEventListener("pointermove", move); st.removeEventListener("pointerup", up); st.removeEventListener("pointercancel", up); };
   }, []);
   return (
     <section className="mz" ref={sec} id="issue" aria-label="See a full shoot as a magazine">
@@ -60,7 +82,8 @@ export default function Issue() {
           <h2>One upload.<br /><i>A whole issue.</i></h2>
           <ol>{BEATS.map(([t, d], i) => <li key={t} className={i === beat ? "on" : i < beat ? "done" : ""}><span>{String(i + 1).padStart(2, "0")}</span><div><b>{t}</b><p>{d}</p></div></li>)}</ol>
         </div>
-        <div className="mz-stage">
+        <div className="mz-stage" data-testid="mz-stage">
+          <span className="mz-drag" aria-hidden="true"><i>←</i> Drag the page</span>
           <div className="mz-book">
             {/* right-hand page that sits under everything: the back cover */}
             <div className="mz-page base">

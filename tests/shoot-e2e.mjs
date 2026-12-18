@@ -50,6 +50,7 @@ for (const c of cases) {
       await page.waitForFunction(() => { const v = document.querySelector('[data-testid="pop-style"]'); return v && /Reference/.test(v.textContent); }, { timeout: 60000 });
       console.log(`[${c.id}] style reference loaded`);
     }
+    if (c.brain) { if (!(await page.$(`[data-testid="brain-${c.brain}"]`))) await page.click('[data-testid="pop-engine"]'); await page.waitForSelector(`[data-testid="brain-${c.brain}"]`); await page.click(`[data-testid="brain-${c.brain}"]`); await page.keyboard.press("Escape"); }
     if (c.pmodel) { if (!(await page.$(`[data-testid="pmodel-${c.pmodel}"]`))) await page.click('[data-testid="pop-engine"]'); await page.waitForSelector(`[data-testid="pmodel-${c.pmodel}"]`); await page.click(`[data-testid="pmodel-${c.pmodel}"]`); await page.keyboard.press("Escape"); }
     if (c.variants !== undefined) await pick("variants", c.variants);
     if (c.cast) await pick("cast", c.cast);
@@ -63,6 +64,11 @@ for (const c of cases) {
       src: document.querySelector('[data-testid="profile"] .msg-head .small')?.textContent }));
     console.log(`[${c.id}] analysis: ${prof.cat} | text "${prof.text}" | ${prof.src}`);
     if (c.expectCat && prof.cat !== c.expectCat) throw new Error(`category ${prof.cat} != ${c.expectCat}`);
+    if (c.brain && c.brain !== "auto") {
+      const by = await page.$eval('[data-testid="copy-by"]', (e) => e.textContent).catch(() => "");
+      console.log(`[${c.id}] copy: ${by.slice(0, 160)}`);
+      if (c.expectCopy && !by.includes(c.expectCopy)) throw new Error(`copy-by missing "${c.expectCopy}": ${by}`);
+    }
     for (let t = 0; t < 900; t++) { await new Promise((r) => setTimeout(r, 1000)); if (await page.evaluate(() => document.querySelector('[data-testid="run"]')?.dataset.state === "idle")) break; }
     const plan = await page.$$eval('[data-testid="shot"] figcaption b', (els) => els.map((e) => e.textContent));
     console.log(`[${c.id}] shots: ${plan.join(" | ")}`);

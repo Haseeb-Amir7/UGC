@@ -21,6 +21,7 @@ const eng_PUTER = [
   { id: "black-forest-labs/flux-2-pro", label: "FLUX.2 Pro" },
   { id: "x-ai/grok-imagine-image-2.0", label: "Grok Imagine 2.0" },
 ];
+import { BRAINS, BRAIN_LABEL, brainOf } from "@/lib/shared/brains";
 const ENGINES = [
   { value: "auto", label: "Auto", sub: "Every free engine in turn", cost: 1, tag: "Recommended" },
   { value: "fast", label: "FLUX klein", sub: "Fast, Cloudflare", cost: 1 },
@@ -78,6 +79,10 @@ export default function Photoshoot() {
   const [cast, setCast] = useState({ cast: "girl", age: "18-24", ethnicity: "any", look: "minimal", light: "daylight" });
   const castTouched = useRef(false);
   const [backdrop, setBackdrop] = useState("auto");
+  const [brain, setBrainState] = useState("auto");
+  const [copyInfo, setCopyInfo] = useState(null);
+  useEffect(() => { try { setBrainState(brainOf(localStorage.getItem("lumio.brain"))); } catch {} }, []);
+  const setBrain = (v) => { setBrainState(v); try { localStorage.setItem("lumio.brain", v); } catch {} };
   const [opts, setOpts] = useState({ aspect: "4:5", count: 4, engine: "auto", variants: 0, studioMode: "exact", lock: true, puterModel: "google/gemini-3-pro-image", qa: true, retry: true, keepModel: true, oneSet: false });
   const [castRef, setCastRef] = useState(null);   // { sig, blob, url, own } the model's face and body for every people shot
   const [castBusy, setCastBusy] = useState(false);
@@ -170,8 +175,17 @@ export default function Photoshoot() {
       const { analyzeProduct } = await import("@/lib/engine/shoot");
       const j = await analyzeProduct(file.file, extras.map((e) => e.file), name.trim(), description.trim(), accessCode);
       if (j.profile?.product_box) (await import("@/lib/engine/shoot")).setProductBox(file.file, j.profile.product_box);
+      let prof = j.profile;
+      setCopyInfo(null);
+      if (brain !== "auto") {
+        try {
+          const c = await (await import("@/lib/engine/shoot")).writeCopy(prof, brain, accessCode);
+          prof = { ...prof, ad_copy: { ...(prof.ad_copy || {}), ...Object.fromEntries(Object.entries(c.ad_copy).filter(([, v]) => (Array.isArray(v) ? v.length : v))) }, headlines: c.headlines };
+          setCopyInfo({ provider: c.provider, brain, headlines: c.headlines });
+        } catch (e) { setCopyInfo({ error: e.message, brain }); }
+      }
       setAnalysis({ status: "done", source: j.source });
-      return { p: j.profile, d: applyProfile(j.profile) };
+      return { p: prof, d: applyProfile(prof) };
     } catch (e) {
       const p = fallbackProfile(name, description);
       setAnalysis({ status: "done", source: "keywords", note: e.message });
@@ -511,6 +525,12 @@ export default function Photoshoot() {
           <div className="brief" data-testid="profile">
             <div className="msg-head"><Spark /><b>Creative brief</b>{analysis.status === "busy" ? <span className="shimmer">Studying your product…</span> :
               <span className="muted small">{analysis.source === "keywords" ? "basic (no vision AI available)" : `by ${analysis.source}`}</span>}</div>
+            {analysis.status !== "busy" && copyInfo && (
+              copyInfo.error
+                ? <p className="copy-by err" data-testid="copy-by">{BRAIN_LABEL[copyInfo.brain]} could not write copy ({copyInfo.error}). Using the vision brief.</p>
+                : <div className="copy-by" data-testid="copy-by"><span>Ad copy by <b>{BRAIN_LABEL[copyInfo.brain]}</b> <small>{copyInfo.provider}</small></span>
+                    <div className="copy-heads">{copyInfo.headlines?.map((h) => <button type="button" key={h} className="chip2" title="Copy headline" onClick={() => navigator.clipboard?.writeText(h)}>{h}</button>)}</div></div>
+            )}
             {profile && (
               <div className="msg-body">
                 <div className="facts">
@@ -721,6 +741,15 @@ export default function Photoshoot() {
                   <p className="hint">Runs on the visitor's own free Puter account. A sign-in popup appears the first time. We never pay for it and neither do you while their free allowance lasts.</p>
                 </div>
               )}
+                          <div className="brains" role="radiogroup" aria-label="AI brain">
+                <p className="brain-h"><b>AI brain</b><small>Writes the plan, headlines and video scripts</small></p>
+                {BRAINS.map((b) => (
+                  <button type="button" key={b.value} role="radio" aria-checked={brain === b.value} data-testid={`brain-${b.value}`}
+                    className={`brain ${brain === b.value ? "on" : ""}`} onClick={choose(() => setBrain(b.value))}>
+                    <b>{b.label}</b>{b.tag && <span className="eng-tag">{b.tag}</span>}<small>{b.sub}</small>
+                  </button>
+                ))}
+              </div>
             </Chip>
 
             <button type="button" className="chipbtn ghost" onClick={() => { setPop(null); setAdv(true); }} data-testid="open-settings"><span aria-hidden="true">⚙</span><b>More</b></button>

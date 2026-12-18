@@ -258,3 +258,9 @@ Style reference (Pinterest and others):
 ## v33 (final): font and real-product photography
 - Font is Plus Jakarta Sans everywhere (self-hosted, `public/fonts/PlusJakartaSans*.woff2`), including the logo wordmark, magazine covers and dashboard. No serif.
 - Landing photography rebuilt around two unbranded product series so each story shows one real product: a cleansing-oil pump bottle on many studio sets (`OIL`) and a white tub held by one model (`TUB`). Before/after now pairs a product photo with a shot of the same product. Branded products (a luxury perfume, labelled bottles) were removed.
+
+## v34: AI brain picker and attention motion
+- AI brain (Studio > Engine menu, saved per browser as `lumio.brain`): Auto, DeepSeek V4 Flash (OpenRouter :free), GPT gpt-oss-120b (Groq free tier, then OpenRouter :free), Gemini (free tier), ChatGPT via Puter (visitor's own account, `gpt-6-luna`, runs in the browser). The chosen family goes first in `chain(task, brain)`, the other free models stay as fallbacks.
+- New `/api/shoot/copy` (`lib/shared/copybrief.js`): after analysis the chosen brain rewrites the ad copy (masthead, title, tagline, kicker, benefits, badge) and 5 headlines; the brief shows "Ad copy by …" with click-to-copy headlines. Video scripts (`/api/script`) use the same brain.
+- DeepSeek V4.1 Flash is paid on OpenRouter (no free tier), so it is not wired; V4 Flash :free is.
+- Motion: live cover (dropping a photo in the hero puts the visitor's own product on the 3D cover), 3D gallery ring (scroll + drag with inertia + keyboard, floor reflection), drag-to-flip magazine pages, depth hover with glare on prints, covers, ad wall and dashboard cards (`components/fx/Tilt.js`).

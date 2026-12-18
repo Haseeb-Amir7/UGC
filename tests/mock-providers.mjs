@@ -142,7 +142,11 @@ http.createServer((req, res) => {
     if (req.url.startsWith("/openrouter/")) {
       const prompt = body.messages.at(-1).content;
       let content;
-      if (prompt.startsWith("Write 3 different short editorial headlines")) {
+      if (prompt.startsWith("Product facts (JSON)")) {
+        fs.appendFileSync("/tmp/mock_copy_models.log", body.model + "\n");
+        content = JSON.stringify({ ad_copy: { masthead: "AURA", title: "Night Oil", subtitle: "Overnight repair oil", benefits: ["Soft", "Glow", "Calm", "Clean"], tagline: "Wake up to softer skin", kicker: ["Skincare that", "works overnight"], badge: "New" },
+          headlines: [`Your skin, rested (${body.model})`, "Ten drops before bed", "The 30 second night ritual", "Why everyone asks about my skin", "Sleep in, glow out"] });
+      } else if (prompt.startsWith("Write 3 different short editorial headlines")) {
         const lang = prompt.includes("Urdu") ? "ur" : prompt.includes("Hindi") ? "hi" : "en";
         content = JSON.stringify({ headlines: { en: ["Back in stock", "Built for the city", "Quietly iconic"], ur: ["واپس آ گیا", "شہر کے لیے", "سادہ مگر خاص"], hi: ["फिर से आ गया", "शहर के लिए", "सादा पर ख़ास"] }[lang] });
       } else if (prompt.startsWith("Shorten")) {

@@ -88,7 +88,7 @@ export default function Dashboard() {
       </header>
 
       <section className="db-actions" aria-label="Quick actions">
-        <a href="/studio" className="db-act big" data-testid="dash-new" style={{ "--img": `url(${PX(17891264)})` }}>
+        <a href="/studio" className="db-act big" data-tilt="6" data-testid="dash-new" style={{ "--img": `url(${PX(17891264)})` }}>
           <span className="db-act-k">Photoshoot</span><b>New shoot</b><p>Upload a product, get models, studio sets, UGC and covers.</p><i>Start →</i>
         </a>
         <a href="/video" className="db-act" style={{ "--img": `url(${PX(7896560)})` }}>
@@ -124,7 +124,7 @@ export default function Dashboard() {
             <div className="db-covers">
               {projects.map((p, i) => (
                 <article key={p.id} className="db-cover" data-testid="dash-project" style={{ "--i": i }}>
-                  <button type="button" className="dk-open db-cover-img" onClick={() => open(p)} aria-label={`Open ${p.name}`}>
+                  <button type="button" data-tilt="12" className="dk-open db-cover-img" onClick={() => open(p)} aria-label={`Open ${p.name}`}>
                     {cover(p) && <img src={mk(cover(p))} alt="" loading="lazy" />}
                     <span className="db-mast">Lumio</span>
                     <span className="db-no">Nº {String(projects.length - i).padStart(2, "0")}</span>

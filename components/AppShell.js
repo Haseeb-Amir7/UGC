@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import Cursor from "@/components/fx/Cursor";
+import Tilt from "@/components/fx/Tilt";
 import { useEffect, useRef, useState } from "react";
 import { installFetchWatcher, refreshCredits, useCredits, view, fmtIn, fmtAt } from "@/lib/engine/credits";
 
@@ -72,7 +73,7 @@ export default function AppShell({ children }) {
   }, [open]);
   const v = { ...view(s, now), windowHours: s.data?.user?.windowHours };
   const u = v.user;
-  if (path === "/") return <><Cursor />{children}</>;
+  if (path === "/") return <><Cursor /><Tilt />{children}</>;
   return (
     <div className="shell">
       <header className="topbar2">
@@ -87,7 +88,7 @@ export default function AppShell({ children }) {
           {open && <CreditsPanel v={v} now={now} onClose={() => setOpen(false)} />}
         </div>
       </header>
-      <Cursor /><div className="shell-body" key={path}>{children}</div>
+      <Cursor /><Tilt /><div className="shell-body" key={path}>{children}</div>
       <nav className="tabbar" aria-label="App">
         {TABS.map((t) => <a key={t.href} href={t.href} className={path === t.href ? "active" : ""}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.icon} /></svg><span>{t.label}</span></a>)}
       </nav>

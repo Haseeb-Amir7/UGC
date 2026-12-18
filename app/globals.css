@@ -859,3 +859,16 @@ html.lenis, html.lenis body { height: auto; }
 .styleref-h { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .tpl-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 168px; overflow: auto; }
 .tpl-chips small { opacity: .6; font-weight: 400; }
+
+/* v34: AI brain picker + copy attribution */
+.brains { display: grid; gap: 6px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.brain-h { margin: 0 0 4px; display: grid; gap: 1px; } .brain-h b { font-size: 13.5px; } .brain-h small { color: var(--muted); font-size: 12px; }
+.brain { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px; text-align: left; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font: inherit; color: inherit; }
+.brain small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.brain .eng-tag { justify-self: start; }
+.brain.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.copy-by { margin: 10px 0 4px; display: grid; gap: 8px; font-size: 13.5px; }
+.copy-by small { color: var(--muted); margin-left: 4px; }
+.copy-by.err { color: var(--muted); }
+.copy-heads { display: flex; flex-wrap: wrap; gap: 6px; }
+.copy-heads .chip2 { font-size: 12.5px; text-align: left; }

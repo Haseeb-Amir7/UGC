@@ -7,6 +7,7 @@ import BeforeAfter from "@/components/home/BeforeAfter";
 import Issue, { Cover } from "@/components/home/Issue";
 import ContactSheet from "@/components/home/ContactSheet";
 import Contents from "@/components/home/Contents";
+import Carousel3D from "@/components/home/Carousel3D";
 import { px, P, OIL, TUB } from "@/components/home/media";
 
 
@@ -30,7 +31,9 @@ function Composer() {
   function pick(list) {
     const f = list?.[0]; if (!f) return;
     if (!ACCEPT.includes(f.type)) return setErr("Use a JPG, PNG or WebP photo.");
-    setErr(""); setFile({ file: f, url: URL.createObjectURL(f) });
+    const url = URL.createObjectURL(f);
+    setErr(""); setFile({ file: f, url });
+    window.dispatchEvent(new CustomEvent("lumio:product", { detail: { url } })); // the hero cover becomes theirs
   }
   async function go() {
     if (!file) { setErr("Add your product photo first"); ref.current?.click(); return; }
@@ -75,7 +78,7 @@ function WallCard({ c, i }) {
     io.observe(el); return () => io.disconnect();
   }, []);
   return (
-    <figure className="aw-card" style={{ "--i": i }}>
+    <figure className="aw-card" style={{ "--i": i }} data-tilt="10">
       <video ref={v} src={c.s} muted loop playsInline preload="none" aria-label={`Example ad: ${c.caption}`} />
       <span className="aw-tag">{c.tag}</span>
       <figcaption className="ft-cap"><b>@yourbrand</b><p>{c.caption}</p><i>{c.cta} ›</i></figcaption>
@@ -127,6 +130,7 @@ export default function Home() {
       gsap.registerPlugin(ScrollTrigger);
       if (!reduce) {
         lenis = new Lenis({ lerp: 0.1 });
+        window.__lenis = lenis;
         lenis.on("scroll", ScrollTrigger.update);
         const loop = (t) => { lenis.raf(t); raf = requestAnimationFrame(loop); };
         raf = requestAnimationFrame(loop);
@@ -161,7 +165,7 @@ export default function Home() {
     const h = hero.current;
     const tilt = (e) => { const r = h.getBoundingClientRect(); h.style.setProperty("--rx", `${((e.clientY - r.top) / r.height - 0.5) * -10}deg`); h.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - 0.5) * 16}deg`); };
     if (!reduce && window.matchMedia("(pointer: fine)").matches) h?.addEventListener("pointermove", tilt);
-    return () => { cancelAnimationFrame(raf); lenis?.destroy(); ctx?.revert(); h?.removeEventListener("pointermove", tilt); };
+    return () => { cancelAnimationFrame(raf); lenis?.destroy(); window.__lenis = null; ctx?.revert(); h?.removeEventListener("pointermove", tilt); };
   }, []);
   const words = (s) => s.split(" ").map((w, i, all) => <span key={i}><span className="wm"><span className="w">{w}</span></span>{i < all.length - 1 ? " " : ""}</span>);
 
@@ -183,9 +187,9 @@ export default function Home() {
           <p className="ed-proof"><b>Free</b> · 30 credits every 5 hours · no card · no watermark</p>
         </div>
         <div className="hx" aria-hidden="true">
-          <figure className="hx-print p1"><img src={px(OIL.moss, 500)} alt="" /><figcaption>Moss &amp; wood · 02</figcaption></figure>
-          <figure className="hx-print p2"><img src={px(OIL.florals, 500)} alt="" /><figcaption>Dried florals · 03</figcaption></figure>
-          <div className="hx-cover"><Cover /></div>
+          <figure className="hx-print p1" data-tilt="14"><img src={px(OIL.moss, 500)} alt="" /><figcaption>Moss &amp; wood · 02</figcaption></figure>
+          <figure className="hx-print p2" data-tilt="14"><img src={px(OIL.florals, 500)} alt="" /><figcaption>Dried florals · 03</figcaption></figure>
+          <div className="hx-cover" data-tilt="8"><Cover live /></div>
           <span className="hx-sticker s1">QA 9.6 ✓</span>
           <span className="hx-sticker s2">Same face<br />every shot</span>
         </div>
@@ -198,6 +202,11 @@ export default function Home() {
       <section className="ed-sec" id="sheet">
         <div className="ed-head"><span className="ed-kicker">The contact sheet</span><h2>Every shoot comes back<br /><i>marked up.</i></h2><p>Lumio reviews every frame against your product photo. The keepers get circled, the weak ones are reshot once, automatically.</p></div>
         <ContactSheet />
+      </section>
+
+      <section className="ed-sec ed-gallery" id="gallery">
+        <div className="ed-head"><span className="ed-kicker">The gallery</span><h2>Spin through<br /><i>a season of shoots.</i></h2><p>Scroll to turn it, drag to spin it. Every frame is a kind of shot Lumio makes from one product photo.</p></div>
+        <Carousel3D />
       </section>
 
       <section className="ed-sec" id="bts">
@@ -239,7 +248,7 @@ export default function Home() {
           <p>Free while in beta. One photo is all it takes.</p>
           <a href="/studio" className="ed-go big magnetic">Start your first shoot<span aria-hidden="true">→</span></a>
         </div>
-        <div className="ed-end-cover"><Cover img={px(OIL.silk, 900)} head={<>Clean skin,<br /><i>slow mornings</i></>} alt="Cover photo: cleansing oil on silk" /></div>
+        <div className="ed-end-cover" data-tilt="10"><Cover img={px(OIL.silk, 900)} head={<>Clean skin,<br /><i>slow mornings</i></>} alt="Cover photo: cleansing oil on silk" /></div>
       </section>
 
       <footer className="ed-foot">
