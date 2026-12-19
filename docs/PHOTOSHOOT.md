@@ -264,3 +264,15 @@ Style reference (Pinterest and others):
 - New `/api/shoot/copy` (`lib/shared/copybrief.js`): after analysis the chosen brain rewrites the ad copy (masthead, title, tagline, kicker, benefits, badge) and 5 headlines; the brief shows "Ad copy by …" with click-to-copy headlines. Video scripts (`/api/script`) use the same brain.
 - DeepSeek V4.1 Flash is paid on OpenRouter (no free tier), so it is not wired; V4 Flash :free is.
 - Motion: live cover (dropping a photo in the hero puts the visitor's own product on the 3D cover), 3D gallery ring (scroll + drag with inertia + keyboard, floor reflection), drag-to-flip magazine pages, depth hover with glare on prints, covers, ad wall and dashboard cards (`components/fx/Tilt.js`).
+
+## v35: two-line hero, card fan, numbers, phone in hand
+- Hero cut to a pill, two lines ("One [photo chip] photo. / Every ad.") with a lime mark, one sentence and the composer. The photo chip cycles real product photos.
+- `HeroFan`: seven cards fanned under the hero (real ad clips, a "100+ ads per shoot" card, a "5 free AI models" card, and the live cover in the middle that shows the visitor's own product). Fan spreads on scroll via `--spread`; entrance uses the independent `translate` property so it never fights the tilt transform.
+- `Numbers`: big photo with stacked type, four honest product numbers that count up, and a moving chip rail.
+- `PhoneInHand`: an illustrated hand holds a phone playing an ad, with six feature cards around it. These are product features, not testimonials (we do not invent reviews).
+
+## v36: The method (3D product on stage) and split-text motion
+- New section `#method` (components/home/Manifesto.js): four chapters scroll past a sticky three.js cleansing-oil bottle (components/home/Bottle3D.js) that changes pose with scroll: turn, full spin, QA scan ring, top view. Headlines start as outlines and fill with ink as you read, a lime rail tracks progress, a light beam sweeps between chapters, each chapter shows real photos of the same product series.
+- Bottle3D: lazy three.js, paused off-screen, mobile uses no transmission, reduced motion renders one still pose, falls back to the product photo without WebGL.
+- Section headings now split into letters (components/fx/split.js) that tumble in from blur and depth, scrubbed with scroll; intro paragraphs brighten word by word. Classes are tx-w / tx-c / tx-wd (sw is taken by colour swatches).
+- Subtle paper grain over the landing.

@@ -8,6 +8,11 @@ import Issue, { Cover } from "@/components/home/Issue";
 import ContactSheet from "@/components/home/ContactSheet";
 import Contents from "@/components/home/Contents";
 import Carousel3D from "@/components/home/Carousel3D";
+import HeroFan, { PhotoChip } from "@/components/home/HeroFan";
+import Numbers from "@/components/home/Numbers";
+import PhoneInHand from "@/components/home/PhoneInHand";
+import Manifesto from "@/components/home/Manifesto";
+import { splitChars, splitWords } from "@/components/fx/split";
 import { px, P, OIL, TUB } from "@/components/home/media";
 
 
@@ -140,15 +145,24 @@ export default function Home() {
         if (reduce) return;
         const intro = gsap.timeline({ defaults: { ease: "power4.out" } });
         intro.from(".ed-mast > *", { y: -14, opacity: 0, duration: 0.7, stagger: 0.06 })
-          .from(".ed-hero .w", { yPercent: 110, duration: 1.1, stagger: 0.06 }, 0.1)
-          .from([".ed-hero .ed-kicker", ".ed-lede", ".ed-hero .h-composer", ".ed-proof"], { y: 24, opacity: 0, duration: 0.9, stagger: 0.1, ease: "power3.out" }, 0.4)
-          .from(".hx-cover .mz-cover", { y: 80, rotateY: -40, rotateX: 20, opacity: 0, duration: 1.6, ease: "expo.out", transformPerspective: 1400 }, 0.3)
-          .from(".hx-print", { opacity: 0, duration: 1.2, stagger: 0.12 }, 0.6).from(".hx-print img", { scale: 1.15, filter: "blur(8px)", duration: 1.4, stagger: 0.12, ease: "expo.out" }, 0.6)
-          .from(".hx-sticker", { scale: 0, rotate: -30, duration: 0.8, stagger: 0.15, ease: "back.out(2.2)" }, 1.1);
-        gsap.to(".hx", { yPercent: -10, ease: "none", scrollTrigger: { trigger: ".ed-hero", start: "top top", end: "bottom top", scrub: true } });
+          .from(".hz-pill", { y: 14, opacity: 0, duration: 0.7 }, 0.1)
+          .from(".hz .w", { yPercent: 115, duration: 1.1, stagger: 0.07 }, 0.15)
+          .from(".hz-chip", { scale: 0, rotate: -25, duration: 0.9, ease: "back.out(2)" }, 0.45)
+          .from(".hz-mark", { "--mk": 0, duration: 0.9, ease: "power3.inOut" }, 0.8)
+          .from([".hz-sub", ".hz .h-composer"], { y: 24, opacity: 0, duration: 0.9, stagger: 0.1, ease: "power3.out" }, 0.6);
+        gsap.to(".hz-fan", { "--spread": 1.22, ease: "none", scrollTrigger: { trigger: ".hz", start: "top top", end: "bottom top", scrub: true } });
         const skew = gsap.quickTo(".ed-ticker-in", "skewX", { duration: 0.5, ease: "power3" });
         ScrollTrigger.create({ onUpdate: (st) => skew(gsap.utils.clamp(-10, 10, st.getVelocity() / -260)) });
-        gsap.utils.toArray(".ed-head").forEach((el) => gsap.from(el.children, { y: 40, opacity: 0, duration: 1, stagger: 0.1, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 86%" } }));
+        // headings: letters tumble in from blur and depth as you scroll, paragraphs brighten word by word
+        gsap.utils.toArray(".ed-head h2, [data-split]").forEach((h) => {
+          const chars = splitChars(h);
+          gsap.fromTo(chars, { opacity: 0, yPercent: 70, rotateX: -85, filter: "blur(10px)" }, { opacity: 1, yPercent: 0, rotateX: 0, filter: "blur(0px)", ease: "power2.out", stagger: 0.03, scrollTrigger: { trigger: h, start: "top 92%", end: "top 52%", scrub: 0.6 } });
+        });
+        gsap.utils.toArray(".ed-head p").forEach((p) => {
+          const ws = splitWords(p);
+          gsap.fromTo(ws, { opacity: 0.12 }, { opacity: 1, stagger: 0.08, ease: "none", scrollTrigger: { trigger: p, start: "top 90%", end: "top 55%", scrub: true } });
+        });
+        gsap.utils.toArray(".ed-head .ed-kicker").forEach((k) => gsap.from(k, { letterSpacing: "0.6em", opacity: 0, duration: 1.2, ease: "power3.out", scrollTrigger: { trigger: k, start: "top 90%" } }));
         gsap.fromTo(".ed-demo .sd", { rotateX: 20, scale: 0.92 }, { rotateX: 0, scale: 1, ease: "none", scrollTrigger: { trigger: ".ed-demo", start: "top 95%", end: "top 25%", scrub: true } });
         gsap.from(".toc li", { y: 30, opacity: 0, stagger: 0.07, duration: 0.8, ease: "power3.out", scrollTrigger: { trigger: ".toc", start: "top 85%" } });
         gsap.from(".ba", { y: 60, opacity: 0, duration: 1, ease: "power3.out", scrollTrigger: { trigger: ".ba", start: "top 88%" } });
@@ -178,26 +192,26 @@ export default function Home() {
         <nav aria-label="Main"><a href="#issue">The issue</a><a href="#bts">Studio</a><a href="#contents">Contents</a><a href="#pricing">Pricing</a><a href="/studio" className="ed-mast-cta magnetic">Start free</a></nav>
       </header>
 
-      <section className="ed-hero" ref={hero}>
-        <div className="ed-hero-copy">
-          <span className="ed-kicker">AI product photography & UGC ads</span>
-          <h1>{words("Every product deserves")} <i>{words("a cover.")}</i></h1>
-          <p className="ed-lede">Upload one photo. Lumio plans the shoot, casts a model who keeps one face, checks every frame against your product and hands back covers, campaign shots, UGC and a video ad.</p>
-          <Composer />
-          <p className="ed-proof"><b>Free</b> · 30 credits every 5 hours · no card · no watermark</p>
-        </div>
-        <div className="hx" aria-hidden="true">
-          <figure className="hx-print p1" data-tilt="14"><img src={px(OIL.moss, 500)} alt="" /><figcaption>Moss &amp; wood · 02</figcaption></figure>
-          <figure className="hx-print p2" data-tilt="14"><img src={px(OIL.florals, 500)} alt="" /><figcaption>Dried florals · 03</figcaption></figure>
-          <div className="hx-cover" data-tilt="8"><Cover live /></div>
-          <span className="hx-sticker s1">QA 9.6 ✓</span>
-          <span className="hx-sticker s2">Same face<br />every shot</span>
-        </div>
+      <section className="hz" ref={hero}>
+        <span className="hz-pill"><i />AI product photoshoots · UGC · video ads</span>
+        <h1 className="hz-h1">
+          <span className="l1"><span className="wm"><span className="w">One</span></span> <PhotoChip /> <span className="wm"><span className="w">photo.</span></span></span>
+          <span className="l2"><span className="hz-mark"><span className="wm"><span className="w">Every</span></span> <span className="wm"><span className="w">ad.</span></span></span></span>
+        </h1>
+        <p className="hz-sub">Drop a product photo. Lumio shoots it on models, sets and video. Free.</p>
+        <Composer />
+        <HeroFan />
       </section>
 
       <div className="ed-ticker" aria-hidden="true"><div className="ed-ticker-in">{[0, 1].map((k) => <span key={k}>{TICKER.map((t) => <span key={t}>{t}<i>✦</i></span>)}</span>)}</div></div>
 
       <Issue />
+
+      <Manifesto />
+
+      <section className="ed-sec" id="numbers">
+        <Numbers />
+      </section>
 
       <section className="ed-sec" id="sheet">
         <div className="ed-head"><span className="ed-kicker">The contact sheet</span><h2>Every shoot comes back<br /><i>marked up.</i></h2><p>Lumio reviews every frame against your product photo. The keepers get circled, the weak ones are reshot once, automatically.</p></div>
@@ -217,6 +231,11 @@ export default function Home() {
       <section className="ed-sec" id="results">
         <div className="ed-head"><span className="ed-kicker">Before and after</span><h2>Your photo in.<br /><i>Every format out.</i></h2><p>Pick a format and drag the divider.</p></div>
         <BeforeAfter />
+      </section>
+
+      <section className="ed-sec" id="hand">
+        <div className="ed-head"><span className="ed-kicker">In the hand</span><h2>Made for the feed.<br /><i>Checked by AI.</i></h2></div>
+        <PhoneInHand />
       </section>
 
       <section className="ed-sec" id="contents">
