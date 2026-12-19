@@ -1,15 +1,15 @@
 "use client";
 import { useRef, useState } from "react";
-import { px, P, OIL, TUB } from "./media";
+import { px, P, U, TUB } from "./media";
 
 // Features as a magazine table of contents. Hovering a line floats its photo beside the cursor.
 const ITEMS = [
-  ["100+ ads from one photo", "AI shots plus feed, story, crop, colour and headline variants. Variants are made in your browser and cost no credits.", OIL.flatlay, "p. 04"],
+  ["100+ ads from one photo", "AI shots plus feed, story, crop, colour and headline variants. Variants are made in your browser and cost no credits.", U.budsDuo, "p. 04"],
   ["Models who keep one face", "Pick a woman, man, girl, boy or hands only. One casting photo keeps the same person in every shot.", TUB.hold, "p. 12"],
-  ["Your exact product", "Studio sets place your real photo, and every AI shot is checked against it. A weak image is fixed once, automatically.", OIL.moss, "p. 18"],
-  ["Creator-style UGC", "Selfies, in-hand demos, unboxing and mirror shots: the formats people stop scrolling for.", TUB.hug, "p. 26"],
-  ["Covers and campaigns", "Five magazine cover layouts with your headline, brand colours and readable type.", OIL.silk, "p. 32"],
-  ["The video issue", "1080p MP4 with motion, captions, music and AI voice, rendered in your browser.", P.phonesTrench, "p. 40"],
+  ["Your exact product", "Studio sets place your real photo, and every AI shot is checked against it. A weak image is fixed once, automatically.", U.serum, "p. 18"],
+  ["Creator-style UGC", "Selfies, in-hand demos, unboxing and mirror shots: the formats people stop scrolling for.", U.holdJar, "p. 26"],
+  ["Covers and campaigns", "Five magazine cover layouts with your headline, brand colours and readable type.", U.perfOrange, "p. 32"],
+  ["The video issue", "1080p MP4 with motion, captions, music and AI voice, rendered in your browser.", U.phonesYellow, "p. 40"],
 ];
 
 export default function Contents() {

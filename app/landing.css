@@ -54,7 +54,7 @@ h1, h2, h3, h4 { font-family: var(--display); font-weight: 600; letter-spacing: 
 @keyframes spin { to { transform: rotate(360deg); } }
 .sd-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: start; }
 .sd-shot { position: relative; margin: 0; aspect-ratio: 4/5; border-radius: 14px; overflow: hidden; background: linear-gradient(110deg, #eceae4 30%, #f7f6f2 50%, #eceae4 70%); background-size: 200% 100%; animation: sh 1.2s linear infinite; border: 1px solid var(--hair); }
-.sd-shot img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; filter: blur(14px) saturate(.3); transform: scale(1.08); transition: opacity .8s, filter 1.1s var(--ease-out), transform 1.2s var(--ease-out); }
+.sd-shot img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transform: scale(1.08); transition: opacity .8s, transform 1.2s var(--ease-out); }
 .sd-shot.on img { opacity: .55; }
 .sd-shot.ready img { opacity: 1; filter: none; transform: none; }
 .sd-k { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 99px; background: rgba(255,255,255,.92); font-size: 11px; font-weight: 600; }
@@ -103,7 +103,7 @@ h1, h2, h3, h4 { font-family: var(--display); font-weight: 600; letter-spacing: 
 .ba-after, .ba-before { position: absolute; inset: 0; }
 .ba-after img, .ba-after video, .ba-before img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .ba-after { animation: baIn .7s var(--ease-out) both; }
-@keyframes baIn { from { opacity: 0; transform: scale(1.04); filter: blur(10px); } }
+@keyframes baIn { from { opacity: 0; transform: scale(1.04); } }
 .ba-before { clip-path: inset(0 calc(100% - var(--p)) 0 0); background: #f2f1ec; }
 .ba-before img { object-fit: contain; padding: 6%; background: #f2f1ec; }
 .ba-lab { position: absolute; left: 16px; top: 16px; padding: 6px 12px; border-radius: 99px; background: rgba(255,255,255,.92); font-size: 13px; font-weight: 600; backdrop-filter: blur(6px); }

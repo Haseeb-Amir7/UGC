@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { px, TUB } from "./media";
+import { px, U } from "./media";
 
 // "By the numbers": a big photo with stacked type, honest product numbers that count up, and a moving chip rail.
 const STATS = [
@@ -36,7 +36,7 @@ export default function Numbers() {
     <div className="bn" ref={box} data-testid="numbers">
       <div className="bn-grid">
         <figure className="bn-photo" data-tilt="6">
-          <img src={px(TUB.hug, 900)} alt="A model holding the product, shot for an ad" loading="lazy" />
+          <img src={px(U.holdBottle, 900)} alt="A model holding the product, shot for an ad" loading="lazy" />
           <figcaption><span>Real products.</span><span>Real sets.</span><span>Really fast.</span></figcaption>
         </figure>
         <div className="bn-card">

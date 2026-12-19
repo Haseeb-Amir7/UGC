@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { px, P, OIL, TUB } from "./media";
+import { px, P, U, TUB } from "./media";
 
 // A photographer's contact sheet on a light box. Frames scroll past in film strips,
 // and the grease-pencil circles draw themselves on the keepers (Lumio's QA picks).
 const ROWS = [
-  [OIL.product, OIL.silk, OIL.moss, OIL.florals, OIL.vanity, OIL.marble, OIL.duo, OIL.flatlay],
-  [TUB.hold, TUB.hug, TUB.still, P.watchWrist, P.watchDark, P.watches, P.dropper, P.serumWhite],
-  [P.coffeeHand, P.coffeePack, P.bagWoman, P.bagRed, P.sunniesWoman, P.phonesTrench, P.lipsPink, P.cosmeticsWhite],
+  [U.budsCase, U.budsDuo, U.budsDark, U.budsOpen, U.phonesClay, U.phonesWhite, U.phonesYellow, U.watchRound],
+  [TUB.hold, TUB.hug, TUB.still, U.serumHand, U.serum, U.tube, U.jar, U.orangeSkin],
+  [U.shoeBeige, U.shoeGrey, U.shoeColor, U.perfOrange, U.perfAmber, U.perfPink, U.sunGold, U.camera],
 ];
 const PICKS = { "0-0": 1, "0-3": 1, "1-2": 1, "1-5": 1, "2-0": 1, "2-4": 1 };
 

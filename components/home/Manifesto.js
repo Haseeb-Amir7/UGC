@@ -1,18 +1,15 @@
 "use client";
 import { useEffect, useRef } from "react";
-import dynamic from "next/dynamic";
-import { px, OIL, TUB } from "@/components/home/media";
-
-const Bottle3D = dynamic(() => import("@/components/home/Bottle3D"), { ssr: false });
+import { px, U } from "@/components/home/media";
 
 // "The method": four chapters scroll past while one 3D product stays on stage and
 // changes pose with them. Headlines start as outlines and fill with ink as you read,
 // a lime rail tracks the chapter, a beam of light sweeps across between chapters.
 const CH = [
-  { n: "I / IV", h: ["Your product.", "Not a lookalike."], p: "One photo locks your label, shape and colour. Every frame Lumio makes is compared against it, so the bottle in the ad is the bottle you sell.", img: OIL.product, alt: "Cleansing oil pump bottle, product photo", tag: "Your photo" },
-  { n: "II / IV", h: ["Lit like", "a campaign."], p: "Seven studio sets and models cast to your brief. Light that respects glass, gloss and skin, in the look of a real shoot.", img: OIL.silk, alt: "The same bottle on folded silk", tag: "Studio set", img2: TUB.hold, alt2: "Model holding a white tub" },
-  { n: "III / IV", h: ["Checked,", "frame by frame."], p: "An AI reviewer scores every shot against your product. Weak frames are reshot once, automatically, before you ever see them.", img: OIL.marble, alt: "The same bottle on marble", tag: "QA pass", qa: true },
-  { n: "IV / IV", h: ["Every ad.", "Everywhere."], p: "Stills, UGC, covers and short video ads, sized for every feed. One photo in. A season of content out.", img: OIL.duo, alt: "Two bottles styled together", tag: "Campaign", img2: OIL.drape, alt2: "Bottle on draped fabric" },
+  { n: "I / IV", h: ["Your product.", "Not a lookalike."], p: "One photo locks your label, shape and colour. Every frame Lumio makes is compared against it, so the product in the ad is the product you sell.", img: U.budsCase, alt: "Black earbuds case, studio shot", tag: "Earbuds · studio", img2: U.budsOpen, alt2: "Open earbuds case on dark set" },
+  { n: "II / IV", h: ["Lit like", "a campaign."], p: "Studio sets, colour backdrops and models cast to your brief. Light that respects glass, gloss and skin, in the look of a real shoot.", img: U.phonesYellow, alt: "Headphones on a yellow backdrop", tag: "Headphones · colour set", img2: U.shoeBeige, alt2: "Sneaker on an orange set" },
+  { n: "III / IV", h: ["Checked,", "frame by frame."], p: "An AI reviewer scores every shot against your product. Weak frames are reshot once, automatically, before you ever see them.", img: U.serum, alt: "Serum bottle on a pedestal", tag: "Skincare · still life", qa: true, img2: U.jar, alt2: "Cream jar on stone" },
+  { n: "IV / IV", h: ["Every ad.", "Everywhere."], p: "Stills, UGC, covers and short video ads, sized for every feed. One photo in. A season of content out.", img: U.perfHand, alt: "Hand holding a fragrance bottle", tag: "Fragrance · in hand", img2: U.holdBottle, alt2: "Hands holding a dropper bottle" },
 ];
 
 export default function Manifesto() {
@@ -34,7 +31,7 @@ export default function Manifesto() {
         if (reduce) { el.querySelectorAll(".mf-h").forEach((h) => h.style.setProperty("--fill", 1)); return; }
         gsap.utils.toArray(".mf-ch", el).forEach((ch) => {
           gsap.fromTo(ch.querySelector(".mf-h"), { "--fill": 0 }, { "--fill": 1, ease: "none", scrollTrigger: { trigger: ch, start: "top 80%", end: "top 25%", scrub: true } });
-          gsap.from(ch.querySelectorAll(".mf-n, .mf-p, .mf-proof"), { y: 40, opacity: 0, filter: "blur(10px)", duration: 1.1, stagger: 0.12, ease: "power3.out", scrollTrigger: { trigger: ch, start: "top 70%" } });
+          gsap.from(ch.querySelectorAll(".mf-n, .mf-p, .mf-proof"), { y: 40, opacity: 0, duration: 1.1, stagger: 0.12, ease: "power3.out", scrollTrigger: { trigger: ch, start: "top 70%" } });
           gsap.fromTo(ch.querySelectorAll(".mf-shot"), { rotateY: -38, rotateX: 12, z: -120 }, { rotateY: 0, rotateX: 0, z: 0, ease: "none", scrollTrigger: { trigger: ch, start: "top 90%", end: "center 50%", scrub: true } });
         });
         // the light beam sweeps across at each chapter change
@@ -60,12 +57,8 @@ export default function Manifesto() {
             <h3 className="mf-h">{c.h.map((l, k) => <span key={k}>{l}</span>)}</h3>
             <p className="mf-p">{c.p}</p>
             <div className="mf-proof">
-              <figure className="mf-shot" data-tilt>
-                <img src={px(c.img, 640)} alt={c.alt} loading="lazy" />
-                <figcaption>{c.tag}{c.qa && <b>QA ✓</b>}</figcaption>
-                {c.qa && <span className="mf-scan" aria-hidden="true" />}
-              </figure>
-              {c.img2 && <figure className="mf-shot sm" data-tilt><img src={px(c.img2, 480)} alt={c.alt2} loading="lazy" /></figure>}
+              <figure className="mf-shot sm" data-tilt><img src={px(c.img2, 420)} alt={c.alt2} loading="lazy" /></figure>
+              <figure className="mf-shot mob" data-tilt><img src={px(c.img, 520)} alt={c.alt} loading="lazy" /><figcaption>{c.tag}</figcaption></figure>
             </div>
           </article>
         ))}
@@ -73,7 +66,15 @@ export default function Manifesto() {
       <div className="mf-stage">
         <div className="mf-sticky">
           <div className="mf-floor" aria-hidden="true" />
-          <Bottle3D progressRef={prog} />
+          <div className="mf-deck">
+            {CH.map((c, i) => (
+              <figure className={`mf-big b${i}`} key={c.n}>
+                <img src={px(c.img, 900)} alt={c.alt} loading="lazy" />
+                <figcaption><b>{c.tag}</b>{c.qa ? <em>QA 9.6 ✓</em> : <em>4:5</em>}</figcaption>
+                {c.qa && <span className="mf-scan" aria-hidden="true" />}
+              </figure>
+            ))}
+          </div>
           <div className="mf-hud" aria-hidden="true">
             {CH.map((c, i) => <span key={i} className={`mf-dot d${i}`}>{c.n.split(" ")[0]}</span>)}
           </div>

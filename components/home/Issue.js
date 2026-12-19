@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { px, P, OIL, TUB } from "./media";
+import { px, P, U, OIL, TUB } from "./media";
 
 // "The Issue": a 3D magazine that opens as you scroll. Cover -> on-model spread ->
 // still-life spread -> back cover CTA. Pure CSS 3D page turns driven by GSAP scrub.
@@ -94,8 +94,8 @@ export default function Issue() {
             </div>
             {/* leaf 3: still life */}
             <div className="mz-leaf l3">
-              <div className="mz-face front"><div className="mz-spread"><img src={px(OIL.moss, 700)} alt="Still life: cleansing oil on moss and wood" /><span className="mz-cap">Studio set · exact product</span></div></div>
-              <div className="mz-face back"><div className="mz-spread txt"><span className="ed-kicker">Still life</span><b>Lit like<br /><i>glass.</i></b><p>Seven studio sets place your real photo. Unlimited, free, label perfect.</p><img src={px(OIL.silk, 500)} alt="Cleansing oil on silk" /></div></div>
+              <div className="mz-face front"><div className="mz-spread"><img src={px(U.perfOrange, 700)} alt="Still life: fragrance bottles in golden light" /><span className="mz-cap">Studio set · exact product</span></div></div>
+              <div className="mz-face back"><div className="mz-spread txt"><span className="ed-kicker">Still life</span><b>Lit like<br /><i>glass.</i></b><p>Seven studio sets place your real photo. Unlimited, free, label perfect.</p><img src={px(U.serum, 500)} alt="Serum bottle on a pedestal" /></div></div>
             </div>
             {/* leaf 2: on-model */}
             <div className="mz-leaf l2">

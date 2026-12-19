@@ -276,3 +276,10 @@ Style reference (Pinterest and others):
 - Bottle3D: lazy three.js, paused off-screen, mobile uses no transmission, reduced motion renders one still pose, falls back to the product photo without WebGL.
 - Section headings now split into letters (components/fx/split.js) that tumble in from blur and depth, scrubbed with scroll; intro paragraphs brighten word by word. Classes are tx-w / tx-c / tx-wd (sw is taken by colour swatches).
 - Subtle paper grain over the landing.
+
+## v37: real hand hero, real products across categories, calmer type, smoother scroll
+- Hero: two columns. Copy and composer on the left, a real hand photo (Unsplash) reaching for a stack of real product shots on the right (earbuds, headphones, sneakers, fragrance, skincare, watch). The hand blends into the paper with multiply on its container (the section has a paper background because .hz isolates). Picking a photo puts "Your product" on the front card.
+- media.js: px() takes Pexels ids (numbers) or Unsplash ids (strings); U holds the new product set. Gallery, contact sheet, contents, issue spreads, numbers, end cover and The method now use many categories.
+- The method: the three.js bottle is gone. A sticky deck of real photos turns to the active chapter.
+- Type scale reduced across the landing (hero 74px max, section heads 50px max).
+- Smoothness: removed both fixed multiply grain overlays, the carousel box-reflect and filters, blur filters in scrubbed text and demo shots; Lenis lerp .12.

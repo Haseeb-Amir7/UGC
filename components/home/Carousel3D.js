@@ -1,14 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { px, P, OIL, TUB } from "./media";
+import { px, P, U, TUB } from "./media";
 
 // "The gallery": a 3D ring of shots. Scrolling turns it, dragging spins it with inertia,
 // the front frame lifts and names itself. A soft reflection sits on the floor.
 const SHOTS = [
-  [OIL.moss, "Moss & wood", "Studio set"], [TUB.hold, "Same face", "On model"], [P.watchWrist, "On the wrist", "Watch"],
-  [OIL.silk, "Silk", "Studio set"], [P.coffeeHand, "Morning pour", "UGC"], [P.bagWoman, "Street style", "On model"],
-  [OIL.florals, "Dried florals", "Studio set"], [P.lipModel, "Close-up", "Beauty"], [P.sunniesWoman, "Golden hour", "On model"],
-  [OIL.vanity, "Vanity", "Studio set"], [TUB.hug, "In hand", "UGC"], [P.phonesTrench, "City walk", "Lifestyle"],
+  [U.budsCase, "Sage set", "Earbuds"], [TUB.hold, "Same face", "On model"], [U.phonesYellow, "Colour pop", "Headphones"],
+  [U.serum, "Pedestal", "Skincare"], [U.shoeBeige, "Orange set", "Sneakers"], [U.perfHand, "In hand", "Fragrance"],
+  [U.watchRound, "Night light", "Watch"], [U.sunGold, "Butter yellow", "Sunglasses"], [U.camera, "Clean white", "Camera"],
+  [U.holdJar, "Stripes", "UGC"], [U.perfOrange, "Golden hour", "Fragrance"], [U.shoeColor, "Plinth", "Sneakers"],
 ];
 
 export default function Carousel3D() {

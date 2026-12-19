@@ -8,12 +8,12 @@ import Issue, { Cover } from "@/components/home/Issue";
 import ContactSheet from "@/components/home/ContactSheet";
 import Contents from "@/components/home/Contents";
 import Carousel3D from "@/components/home/Carousel3D";
-import HeroFan, { PhotoChip } from "@/components/home/HeroFan";
+import HeroReach from "@/components/home/HeroReach";
 import Numbers from "@/components/home/Numbers";
 import PhoneInHand from "@/components/home/PhoneInHand";
 import Manifesto from "@/components/home/Manifesto";
 import { splitChars, splitWords } from "@/components/fx/split";
-import { px, P, OIL, TUB } from "@/components/home/media";
+import { px, P, U, OIL, TUB } from "@/components/home/media";
 
 
 const CASTS = [["girl", "Girl"], ["woman", "Woman"], ["man", "Man"], ["boy", "Boy"], ["hands", "Hands only"], ["none", "No model"]];
@@ -134,7 +134,7 @@ export default function Home() {
       const [{ default: Lenis }, { gsap }, { ScrollTrigger }] = await Promise.all([import("lenis"), import("gsap"), import("gsap/ScrollTrigger")]);
       gsap.registerPlugin(ScrollTrigger);
       if (!reduce) {
-        lenis = new Lenis({ lerp: 0.1 });
+        lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 0.9, touchMultiplier: 1.2 });
         window.__lenis = lenis;
         lenis.on("scroll", ScrollTrigger.update);
         const loop = (t) => { lenis.raf(t); raf = requestAnimationFrame(loop); };
@@ -147,16 +147,20 @@ export default function Home() {
         intro.from(".ed-mast > *", { y: -14, opacity: 0, duration: 0.7, stagger: 0.06 })
           .from(".hz-pill", { y: 14, opacity: 0, duration: 0.7 }, 0.1)
           .from(".hz .w", { yPercent: 115, duration: 1.1, stagger: 0.07 }, 0.15)
-          .from(".hz-chip", { scale: 0, rotate: -25, duration: 0.9, ease: "back.out(2)" }, 0.45)
+          .from(".hr-hand", { xPercent: -30, yPercent: 12, opacity: 0, duration: 1.6, ease: "expo.out" }, 0.2)
+          .from(".hr-card", { y: 60, rotateY: -30, opacity: 0, duration: 1.2, stagger: 0.06, ease: "expo.out" }, 0.35)
+          .from(".hr-tags span", { scale: 0.6, opacity: 0, duration: 0.7, stagger: 0.08, ease: "back.out(2)" }, 0.9)
           .from(".hz-mark", { "--mk": 0, duration: 0.9, ease: "power3.inOut" }, 0.8)
           .from([".hz-sub", ".hz .h-composer"], { y: 24, opacity: 0, duration: 0.9, stagger: 0.1, ease: "power3.out" }, 0.6);
-        gsap.to(".hz-fan", { "--spread": 1.22, ease: "none", scrollTrigger: { trigger: ".hz", start: "top top", end: "bottom top", scrub: true } });
+        // scrolling closes the gap: the hand reaches the product
+        gsap.to(".hr-hand", { xPercent: 9, yPercent: -6, ease: "none", scrollTrigger: { trigger: ".hz", start: "top top", end: "bottom top", scrub: 0.5 } });
+        gsap.to(".hr-deck", { scale: 1.06, ease: "none", scrollTrigger: { trigger: ".hz", start: "top top", end: "bottom top", scrub: 0.5 } });
         const skew = gsap.quickTo(".ed-ticker-in", "skewX", { duration: 0.5, ease: "power3" });
         ScrollTrigger.create({ onUpdate: (st) => skew(gsap.utils.clamp(-10, 10, st.getVelocity() / -260)) });
         // headings: letters tumble in from blur and depth as you scroll, paragraphs brighten word by word
         gsap.utils.toArray(".ed-head h2, [data-split]").forEach((h) => {
           const chars = splitChars(h);
-          gsap.fromTo(chars, { opacity: 0, yPercent: 70, rotateX: -85, filter: "blur(10px)" }, { opacity: 1, yPercent: 0, rotateX: 0, filter: "blur(0px)", ease: "power2.out", stagger: 0.03, scrollTrigger: { trigger: h, start: "top 92%", end: "top 52%", scrub: 0.6 } });
+          gsap.fromTo(chars, { opacity: 0, yPercent: 60, rotateX: -80 }, { opacity: 1, yPercent: 0, rotateX: 0, ease: "power2.out", stagger: 0.025, scrollTrigger: { trigger: h, start: "top 92%", end: "top 52%", scrub: 0.6 } });
         });
         gsap.utils.toArray(".ed-head p").forEach((p) => {
           const ws = splitWords(p);
@@ -192,15 +196,17 @@ export default function Home() {
         <nav aria-label="Main"><a href="#issue">The issue</a><a href="#bts">Studio</a><a href="#contents">Contents</a><a href="#pricing">Pricing</a><a href="/studio" className="ed-mast-cta magnetic">Start free</a></nav>
       </header>
 
-      <section className="hz" ref={hero}>
-        <span className="hz-pill"><i />AI product photoshoots · UGC · video ads</span>
-        <h1 className="hz-h1">
-          <span className="l1"><span className="wm"><span className="w">One</span></span> <PhotoChip /> <span className="wm"><span className="w">photo.</span></span></span>
-          <span className="l2"><span className="hz-mark"><span className="wm"><span className="w">Every</span></span> <span className="wm"><span className="w">ad.</span></span></span></span>
-        </h1>
-        <p className="hz-sub">Drop a product photo. Lumio shoots it on models, sets and video. Free.</p>
-        <Composer />
-        <HeroFan />
+      <section className="hz hz2" ref={hero}>
+        <div className="hz-copy">
+          <span className="hz-pill"><i />AI product photoshoots · UGC · video ads</span>
+          <h1 className="hz-h1">
+            <span className="l1"><span className="wm"><span className="w">One</span></span> <span className="wm"><span className="w">photo.</span></span></span>
+            <span className="l2"><span className="hz-mark"><span className="wm"><span className="w">Every</span></span> <span className="wm"><span className="w">ad.</span></span></span></span>
+          </h1>
+          <p className="hz-sub">Drop a product photo. Lumio shoots it on models, studio sets and video, then checks every frame against your product. Free.</p>
+          <Composer />
+        </div>
+        <HeroReach />
       </section>
 
       <div className="ed-ticker" aria-hidden="true"><div className="ed-ticker-in">{[0, 1].map((k) => <span key={k}>{TICKER.map((t) => <span key={t}>{t}<i>✦</i></span>)}</span>)}</div></div>
@@ -267,7 +273,7 @@ export default function Home() {
           <p>Free while in beta. One photo is all it takes.</p>
           <a href="/studio" className="ed-go big magnetic">Start your first shoot<span aria-hidden="true">→</span></a>
         </div>
-        <div className="ed-end-cover" data-tilt="10"><Cover img={px(OIL.silk, 900)} head={<>Clean skin,<br /><i>slow mornings</i></>} alt="Cover photo: cleansing oil on silk" /></div>
+        <div className="ed-end-cover" data-tilt="10"><Cover img={px(U.perfPink, 900)} head={<>Soft light,<br /><i>new scent</i></>} alt="Cover photo: pink fragrance bottle on silk" /></div>
       </section>
 
       <footer className="ed-foot">
