@@ -283,3 +283,9 @@ Style reference (Pinterest and others):
 - The method: the three.js bottle is gone. A sticky deck of real photos turns to the active chapter.
 - Type scale reduced across the landing (hero 74px max, section heads 50px max).
 - Smoothness: removed both fixed multiply grain overlays, the carousel box-reflect and filters, blur filters in scrubbed text and demo shots; Lenis lerp .12.
+
+## v38: three cinematic scroll scenes
+- Numbers (components/home/Numbers.js): pinned 3D cover-flow of full-bleed real product shots; each number counts up as its frame reaches the centre.
+- Gallery (components/home/Tunnel.js): pinned fly-through, 16 real shots hung in depth; one CSS variable --p drives every transform and fade. Replaces the ring carousel.
+- In the hand (components/home/PhoneInHand.js): a real hand holding a phone (Unsplash mockup). The screen rect was measured from the photo's pixels (left 33.2%, top 8.92%, 35.5% x 77%, 0.75deg). The scene starts tight on the screen and dollies out, the phone turns toward you, three reels switch with scroll and six feature cards fly in from depth. Mobile shows one card at a time.
+- components/fx/pin.js: shared pinned-progress hook.

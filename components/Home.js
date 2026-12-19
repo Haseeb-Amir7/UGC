@@ -7,7 +7,7 @@ import BeforeAfter from "@/components/home/BeforeAfter";
 import Issue, { Cover } from "@/components/home/Issue";
 import ContactSheet from "@/components/home/ContactSheet";
 import Contents from "@/components/home/Contents";
-import Carousel3D from "@/components/home/Carousel3D";
+import Tunnel from "@/components/home/Tunnel";
 import HeroReach from "@/components/home/HeroReach";
 import Numbers from "@/components/home/Numbers";
 import PhoneInHand from "@/components/home/PhoneInHand";
@@ -215,7 +215,7 @@ export default function Home() {
 
       <Manifesto />
 
-      <section className="ed-sec" id="numbers">
+      <section className="ed-sec full" id="numbers">
         <Numbers />
       </section>
 
@@ -224,9 +224,9 @@ export default function Home() {
         <ContactSheet />
       </section>
 
-      <section className="ed-sec ed-gallery" id="gallery">
-        <div className="ed-head"><span className="ed-kicker">The gallery</span><h2>Spin through<br /><i>a season of shoots.</i></h2><p>Scroll to turn it, drag to spin it. Every frame is a kind of shot Lumio makes from one product photo.</p></div>
-        <Carousel3D />
+      <section className="ed-sec ed-gallery full" id="gallery">
+        <div className="ed-head"><span className="ed-kicker">The gallery</span><h2>Fly through<br /><i>a season of shoots.</i></h2><p>Keep scrolling and move through it. Every frame is a kind of shot Lumio makes from one product photo.</p></div>
+        <Tunnel />
       </section>
 
       <section className="ed-sec" id="bts">
@@ -239,7 +239,7 @@ export default function Home() {
         <BeforeAfter />
       </section>
 
-      <section className="ed-sec" id="hand">
+      <section className="ed-sec full" id="hand">
         <div className="ed-head"><span className="ed-kicker">In the hand</span><h2>Made for the feed.<br /><i>Checked by AI.</i></h2></div>
         <PhoneInHand />
       </section>
