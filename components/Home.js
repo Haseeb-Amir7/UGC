@@ -8,6 +8,7 @@ import Issue, { Cover } from "@/components/home/Issue";
 import ContactSheet from "@/components/home/ContactSheet";
 import Contents from "@/components/home/Contents";
 import Tunnel from "@/components/home/Tunnel";
+import CleanupPromo from "@/components/home/CleanupPromo";
 import HeroReach from "@/components/home/HeroReach";
 import Numbers from "@/components/home/Numbers";
 import PhoneInHand from "@/components/home/PhoneInHand";
@@ -232,6 +233,11 @@ export default function Home() {
       <section className="ed-sec" id="bts">
         <div className="ed-head"><span className="ed-kicker">Behind the scenes</span><h2>Watch the studio<br /><i>work.</i></h2><p>The real flow, played as a loop: analysis, casting, four shots with QA scores, the director's plan and a video on the timeline.</p></div>
         <div className="ed-demo"><StudioDemo /></div>
+      </section>
+
+      <section className="ed-sec" id="cleanup">
+        <div className="ed-head"><span className="ed-kicker">New · Watermark remover</span><h2>Logos, dates and text.<br /><i>Gone in a click.</i></h2><p>Lumio finds marks that sit on top of your photo or video and rebuilds what was underneath. It all runs in your browser.</p></div>
+        <CleanupPromo />
       </section>
 
       <section className="ed-sec" id="results">

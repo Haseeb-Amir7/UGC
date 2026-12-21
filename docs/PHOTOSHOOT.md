@@ -289,3 +289,16 @@ Style reference (Pinterest and others):
 - Gallery (components/home/Tunnel.js): pinned fly-through, 16 real shots hung in depth; one CSS variable --p drives every transform and fade. Replaces the ring carousel.
 - In the hand (components/home/PhoneInHand.js): a real hand holding a phone (Unsplash mockup). The screen rect was measured from the photo's pixels (left 33.2%, top 8.92%, 35.5% x 77%, 0.75deg). The scene starts tight on the screen and dollies out, the phone turns toward you, three reels switch with scroll and six feature cards fly in from depth. Mobile shows one card at a time.
 - components/fx/pin.js: shared pinned-progress hook.
+
+## v39: watermark remover (/cleanup) and its landing section
+- lib/cleanup/core.js: pure JS, no WASM. detectImage ranks text/logo-like overlays (Sobel edges, box dilation, components, scored by border position, greyness, text shape). detectVideo samples 12 frames and keeps edges that persist while the picture moves (static overlays). maskFromBoxes keeps stroke pixels only. inpaint fills from the outside in (distance-weighted onion peel) plus light smoothing.
+- lib/cleanup/media.js: frame-accurate video cleaning (seek per frame, ROI inpaint, WebCodecs H.264 via lib/engine/encode.js), original audio kept, first 60 s, max 1280 px. Images up to 2400 px, PNG out.
+- components/Cleanup.js: upload or sample, suggested boxes (tap to toggle), brush add/erase, required rights checkbox, policy line, before/after slider, downloads. Nothing is uploaded.
+- Landing #cleanup (components/home/CleanupPromo.js): live demos on a real Unsplash shot and a Pexels clip stamped with our own sample mark; falls back cleanly if media cannot be read.
+- Tests: node tests/cleanup-core.mjs (detection rank 0, error 17.8 -> 1.4 on the watermark area), /tmp/chr/cu-e2e.mjs (image and video end to end, MP4 with audio).
+
+## v40: AI watermark finding + AI rebuild + narrated guide video
+- Detection: /api/cleanup/detect sends a 1024 px JPEG to the free vision chain with task "detect": Groq vision first (GROQ_VISION_MODEL, default qwen/qwen3.8-27b then llama-4-scout), then Gemini Flash-Lite, Cloudflare and OpenRouter free models. Returns boxes 0..1. Client merges them with the local detector (AI boxes first, tagged "AI"); in video the still-overlay box is also pre-picked.
+- Rebuild: lib/cleanup/ai.js runs MI-GAN (Picsart AI Research, MIT, migan_pipeline_v2.onnx ~28 MB from Hugging Face, cached in Cache Storage) with ONNX Runtime Web 1.31.1 from jsDelivr, WebGPU when available, else WASM. Engine picker: "AI rebuild" or "Fast" (pure JS). Falls back to Fast if the model cannot load. Override the model URL with NEXT_PUBLIC_MIGAN_URL.
+- Guide video: /cleanup/guide (noindex) renders a 1280x720 MP4 in the browser: real Pexels clips (Unsplash stills if a host blocks canvas access) stamped with our own sample mark, the real remover, Gemini TTS voice (one request, split by pauses), kinetic word-by-word captions, a soft pad music bed. Put the result at public/promo/remover-guide.mp4 (and a poster remover-guide.jpg) and the landing section shows it automatically.
+- Tests: plumbing verified with a stand-in ONNX model with the same inputs/outputs (image, mask, result), mock Groq detection, mock (espeak) TTS and local footage. The real MI-GAN model, real Groq answers and real Pexels CORS need the live site.

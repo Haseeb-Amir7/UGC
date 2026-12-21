@@ -138,6 +138,11 @@ http.createServer((req, res) => {
     const raw = buf.toString();
     const body = raw ? JSON.parse(raw) : {};
     console.log(req.method, req.url);
+    // watermark detection (vision): fixed box matching tests' "© MY STUDIO" stamp at the bottom right
+    if (req.url.startsWith("/groq/") && JSON.stringify(body.messages || []).includes("overlays that were added")) {
+      console.log("GROQ-DETECT", body.model);
+      return json(res, 200, { choices: [{ message: { content: JSON.stringify({ marks: [{ label: "© MY STUDIO text", kind: "text", box: [590, 890, 990, 960], confidence: 0.92 }] }) } }] });
+    }
     if (req.url.startsWith("/groq/")) return json(res, 429, { error: "rate limited" });
     if (req.url.startsWith("/openrouter/")) {
       const prompt = body.messages.at(-1).content;
