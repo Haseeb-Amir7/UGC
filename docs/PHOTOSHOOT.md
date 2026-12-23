@@ -325,3 +325,9 @@ Style reference (Pinterest and others):
 - Ribbon: 34 shots on a Möbius loop (half twist) around the headline; the tile nearest the viewer is named.
 - Carpet: 1440 tiles of ads to the horizon with rolling swells; the camera glides low and rises overhead with scroll; the cursor lifts a bump under it.
 - All scenes share components/fx/gl.js (makeAtlas, ATLAS_GLSL, COVER_GLSL) and pause off-screen.
+
+## v44: type system
+- One family sitewide: Inter variable (OFL, opsz + wght, subset, public/fonts/Lumio-Inter.woff2), exposed as "Lumio Sans". Plus Jakarta Sans, Geist and Instrument Serif removed.
+- app/type.css (loaded last) holds the scale: hero 72, section 48, page 36, h3 24, lead 18, body 16, small 14. Headings are weight 600, tracking -3/-2/-1% by size, line height about 1.1. No italics, no wide-tracked mono labels on the landing.
+- Reference measured on capcut.com: Inter SemiBold, h1 72/79 -3%, h2 48/53, 40, 36, h3 26, body 16/14.
+- Nav intro uses fromTo + clearProps (CSS transition on .magnetic froze the button 14 px up). Shatter photo sits right of the copy on desktop.

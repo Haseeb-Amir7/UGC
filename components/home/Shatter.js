@@ -86,7 +86,7 @@ export default function Shatter() {
         if (!img || !alive) return; const tx = texFrom(THREE, img); mat.uniforms[t].value = tx; mat.uniforms[a].value = img.naturalWidth / img.naturalHeight; gl.track(tx);
       }));
       cam.position.set(0, 0, 9);
-      gl.onResize = (w, h) => { const vh = 2 * Math.tan((cam.fov * Math.PI) / 360) * 9, vw = vh * (w / h); mesh.scale.setScalar(Math.min((vh * 0.78) / H, (vw * 0.8) / W)); };
+      gl.onResize = (w, h) => { const vh = 2 * Math.tan((cam.fov * Math.PI) / 360) * 9, vw = vh * (w / h); mesh.scale.setScalar(Math.min((vh * 0.78) / H, (vw * 0.8) / W)); mesh.position.x = w > 900 ? vw * 0.16 : 0; mesh.position.y = w > 900 ? 0 : vh * 0.08; };
       gl.onResize(gl.size.w, gl.size.h);
       let k = 0, mx = 0, my = 0, ex = 0, ey = 0;
       const onMove = (e) => { mx = e.clientX / window.innerWidth - 0.5; my = e.clientY / window.innerHeight - 0.5; };

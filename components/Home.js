@@ -106,7 +106,7 @@ export default function Home() {
       ctx = gsap.context(() => {
         if (reduce) return;
         const intro = gsap.timeline({ defaults: { ease: "expo.out" } });
-        intro.from(".ed-mast > *", { y: -16, opacity: 0, duration: 1, stagger: 0.08 }, 0.2)
+        intro.fromTo(".ed-mast > *", { y: -16, opacity: 0 }, { y: 0, opacity: 1, duration: 1, stagger: 0.08, clearProps: "transform,opacity" }, 0.2)
           .from(".hf-gl", { opacity: 0, scale: 1.08, duration: 2.2, ease: "power2.out" }, 0)
           .from(".hf-kicker", { y: 16, opacity: 0, duration: 1 }, 0.35)
           .from(".hf .w", { yPercent: 110, duration: 1.4, stagger: 0.12 }, 0.45)
@@ -120,7 +120,7 @@ export default function Home() {
           const ws = splitWords(p);
           gsap.fromTo(ws, { opacity: 0.12 }, { opacity: 1, stagger: 0.08, ease: "none", scrollTrigger: { trigger: p, start: "top 90%", end: "top 60%", scrub: true } });
         });
-        gsap.utils.toArray(".ed-kicker").forEach((k) => gsap.from(k, { letterSpacing: "0.5em", opacity: 0, duration: 1.2, ease: "power3.out", scrollTrigger: { trigger: k, start: "top 92%" } }));
+        gsap.utils.toArray(".ed-kicker").forEach((k) => gsap.from(k, { y: 12, opacity: 0, duration: 1.2, ease: "power3.out", scrollTrigger: { trigger: k, start: "top 92%" } }));
         gsap.from([".fc2 .h-composer", ".fc2-steps li"], { y: 40, opacity: 0, duration: 1.1, stagger: 0.08, ease: "expo.out", scrollTrigger: { trigger: ".fc2", start: "top 70%" } });
         gsap.fromTo(".ed-foot-word", { yPercent: 40 }, { yPercent: 0, ease: "none", scrollTrigger: { trigger: ".ed-foot", start: "top bottom", end: "bottom bottom", scrub: true } });
         gsap.to(".scroll-bar", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: 0.3 } });

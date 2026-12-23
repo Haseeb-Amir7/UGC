@@ -2,9 +2,8 @@ import "./globals.css";
 import "./studio-fx.css";
 import "./landing.css";
 import "./editorial.css";
+import "./type.css";
 import AppShell from "@/components/AppShell";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
 
 export const metadata = {
   title: "Lumio",
@@ -17,7 +16,8 @@ export const viewport = { themeColor: "#f5f2ea", width: "device-width", initialS
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en">
+      <head><link rel="preload" href="/fonts/Lumio-Inter.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /></head>
       <body>
         <AppShell>{children}</AppShell>
       </body>
