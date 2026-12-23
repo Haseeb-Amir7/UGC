@@ -10,7 +10,7 @@ const TABS = [
   { href: "/dashboard", label: "Desk", icon: "M4 4h7v7H4z M13 4h7v4h-7z M13 10h7v10h-7z M4 13h7v7H4z" },
   { href: "/studio", label: "Shoot", icon: "M4 7h3l2-2h6l2 2h3v12H4z M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" },
   { href: "/video", label: "Video", icon: "M4 6h12v12H4z M16 10l4-2v8l-4-2z" },
-  { href: "/auto", label: "Auto", icon: "M4 12h2 M8 7v10 M12 4v16 M16 8v8 M20 12h-1" },
+  { href: "/auto", label: "Captions", icon: "M4 12h2 M8 7v10 M12 4v16 M16 8v8 M20 12h-1" },
   { href: "/templates", label: "Edits", icon: "M4 4h7v16H4z M14 4h6v7h-6z M14 14h6v6h-6z" },
   { href: "/cleanup", label: "Clean", icon: "M4 20l6-6 M14 4l6 6-8 8-6-6z M17 2v3 M21 6h-3" },
   { href: "/pricing", label: "Plans", icon: "M4 12l8-8h7v7l-8 8z M15.5 8.5h.01" },
@@ -19,7 +19,7 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/studio", label: "Photoshoot" },
   { href: "/video", label: "Video ads" },
-  { href: "/auto", label: "Auto edit" },
+  { href: "/auto", label: "Captions" },
   { href: "/templates", label: "Templates" },
   { href: "/cleanup", label: "Watermark remover" },
   { href: "/pricing", label: "Pricing" },
@@ -84,7 +84,7 @@ export default function AppShell({ children }) {
     <div className="shell">
       <header className="topbar2">
         <div className="tb-left">
-          <a href="/" className="h-logo" aria-label="Lumio home"><img src="/lumio-mark.svg" alt="" width="30" height="30" className="lm-mark" /><b className="lm-word">Lumio</b></a>
+          <a href="/" className="h-logo" aria-label="Editside home"><img src="/editside-mark.svg" alt="" width="30" height="30" className="lm-mark" /><b className="lm-word">Editside</b></a>
           <nav className="tb-nav" aria-label="App">{NAV.map((n) => <a key={n.href} href={n.href} className={path === n.href ? "active" : ""}>{n.label}</a>)}</nav>
         </div>
         <div className="top-right" ref={pop}>

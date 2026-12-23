@@ -117,7 +117,7 @@ export default function Dashboard() {
         {loading ? <div className="db-covers">{[0, 1, 2, 3].map((i) => <div key={i} className="db-cover skel" />)}</div>
           : projects.length === 0 ? (
             <div className="db-empty">
-              <div className="db-empty-cover"><img src={PX(17891264, 500)} alt="" /><span className="db-mast">Lumio</span><span className="db-empty-tag">Your first issue</span></div>
+              <div className="db-empty-cover"><img src={PX(17891264, 500)} alt="" /><span className="db-mast">Editside</span><span className="db-empty-tag">Your first issue</span></div>
               <div><b>No shoots yet</b><p>Run a photoshoot and press Save. Every shoot lands here as a cover you can reopen, download or turn into a video.</p><a href="/studio" className="db-btn">Start a shoot →</a></div>
             </div>
           ) : (
@@ -126,7 +126,7 @@ export default function Dashboard() {
                 <article key={p.id} className="db-cover" data-testid="dash-project" style={{ "--i": i }}>
                   <button type="button" data-tilt="12" className="dk-open db-cover-img" onClick={() => open(p)} aria-label={`Open ${p.name}`}>
                     {cover(p) && <img src={mk(cover(p))} alt="" loading="lazy" />}
-                    <span className="db-mast">Lumio</span>
+                    <span className="db-mast">Editside</span>
                     <span className="db-no">Nº {String(projects.length - i).padStart(2, "0")}</span>
                   </button>
                   <div className="db-cap"><div><b>{p.name}</b><small>{count(p)} images · {new Date(p.updatedAt).toLocaleDateString()}</small></div>

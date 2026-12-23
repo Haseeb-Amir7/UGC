@@ -354,3 +354,16 @@ Style reference (Pinterest and others):
 - Looks: `lib/templates/fields.js`, two per field, shared texts and points. The Islamic looks have no music.
 - Landing: `components/home/AutoStory.js`.
 - Open source studied: OpenCaptions (MIT), tscaps (editor AGPL, presets MIT). No code was copied.
+
+## v48: renamed to Editside
+- The product is now **Editside** everywhere a visitor sees a name: logo, titles, manifest, landing, dashboard covers, downloads, guide video. Mark file is `public/editside-mark.svg` (same artwork).
+- Internal identifiers keep the old word on purpose: font family "Lumio Sans", `Lumio-Inter.woff2`, storage key `lumio.brain`, cache `lumio-models-v1`, event `lumio:product`. Changing the storage names would drop saved settings and force the models to download again.
+- Only a quick web search was done for the name. Check the domain and trademark before launch.
+
+## v49: animated captions for any video
+- `/auto` opens in **Captions only** mode: the visitor's footage keeps its own shape, frame rate and sound; 24 styles in `lib/templates/capstyles.js` animate the words. The older field looks are one tap away under **Full design** (`/auto?mode=design`).
+- Preview plays the visitor's own file, picture and sound together. With silence cuts on, it falls back to the audio clock in `components/usePlayer.js`.
+- Export reads frames in order with mediabunny (MPL-2.0, `lib/templates/reader.js`) and only seeks a `<video>` when a file cannot be decoded that way. The voice is no longer sent through a compressor.
+- If captions cannot be made, the video stays open and the words can be typed; they are spread over the speech.
+- Recordings without a length in the header (browser WebM) get their real duration.
+- Add a style: write a draw function with `lay()` and `put()`, then add one `C(...)` line to `STYLES`. Test Urdu too: joined scripts animate as whole words.

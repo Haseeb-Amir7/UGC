@@ -17,7 +17,7 @@ const TRY = ["Girl unboxing it on her bed, phone shot", "Man wearing it on a cit
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
 
 function Logo() {
-  return <a href="/" className="h-logo" aria-label="Lumio home"><img src="/lumio-mark.svg" alt="" width="30" height="30" className="lm-mark" /><b className="lm-word">Lumio</b></a>;
+  return <a href="/" className="h-logo" aria-label="Editside home"><img src="/editside-mark.svg" alt="" width="30" height="30" className="lm-mark" /><b className="lm-word">Editside</b></a>;
 }
 
 function Composer() {
@@ -75,7 +75,7 @@ function Hero() {
         <HeroField progressRef={prog} />
         <div className="hf-veil" aria-hidden="true" />
         <div className="hf-copy">
-          <span className="hf-kicker">Lumio · AI creative production studio</span>
+          <span className="hf-kicker">Editside · AI creative production studio</span>
           <h1 className="hf-h1"><span className="l"><span className="wm"><span className="w">One photo.</span></span></span><span className="l"><span className="wm"><span className="w"><em>Every ad.</em></span></span></span></h1>
           <p className="hf-sub">Send one product photo. Get campaign photography, UGC and video ads, finished to a studio standard.</p>
           <div className="hf-cta"><a href="/studio" className="ed-go magnetic">Start a shoot<span aria-hidden="true">→</span></a><a href="#work" className="hf-ghost">See the work</a></div>
@@ -141,7 +141,7 @@ export default function Home() {
       <div className="scroll-bar" aria-hidden="true" />
       <header className="ed-mast" data-testid="nav">
         <Logo />
-        <nav aria-label="Main"><a href="#how">How it works</a><a href="#capabilities">Capabilities</a><a href="#work">Work</a><a href="#auto">Auto edit</a><a href="#templates">Templates</a><a href="/pricing">Pricing</a></nav>
+        <nav aria-label="Main"><a href="#how">How it works</a><a href="#capabilities">Capabilities</a><a href="#work">Work</a><a href="#auto">Captions</a><a href="#templates">Templates</a><a href="/pricing">Pricing</a></nav>
         <a href="/studio" className="ed-mast-cta magnetic">Start a shoot</a>
       </header>
 
@@ -170,10 +170,10 @@ export default function Home() {
       <footer className="ed-foot">
         <div className="ed-foot-row">
           <Logo />
-          <nav aria-label="Footer"><a href="/studio">Photoshoots</a><a href="/video">Video ads</a><a href="/auto">Auto edit</a><a href="/templates">Video templates</a><a href="/cleanup">Watermark remover</a><a href="/pricing">Pricing</a><a href="/dashboard">Dashboard</a></nav>
+          <nav aria-label="Footer"><a href="/studio">Photoshoots</a><a href="/video">Video ads</a><a href="/auto">Captions</a><a href="/templates">Video templates</a><a href="/cleanup">Watermark remover</a><a href="/pricing">Pricing</a><a href="/dashboard">Dashboard</a></nav>
         </div>
-        <div className="ed-foot-word" aria-hidden="true">Lumio</div>
-        <small>© {new Date().getFullYear()} Lumio. Example photography and clips by Unsplash and Pexels contributors under their free licences. AI models are fictional.</small>
+        <div className="ed-foot-word" aria-hidden="true">Editside</div>
+        <small>© {new Date().getFullYear()} Editside. Example photography and clips by Unsplash and Pexels contributors under their free licences. AI models are fictional.</small>
       </footer>
     </div>
   );

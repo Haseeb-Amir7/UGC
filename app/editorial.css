@@ -1,5 +1,5 @@
 /* =====================================================================
-   Lumio editorial identity (v32)
+   Editside editorial identity (v32)
    A magazine on warm paper: Plus Jakarta Sans throughout,
    Inter captions, ink + one lime light. Real photography carries it.
    ===================================================================== */
@@ -259,7 +259,7 @@
 .db-act i { font-style: normal; font-weight: 600; font-size: 14px; margin-top: 8px; }
 .db-act.big b { font-size: 30px; }
 .db-act.big i { justify-self: start; padding: 9px 16px; border-radius: 99px; background: var(--lime); color: #0b0b0a; }
-@media (max-width: 860px) { .db-actions { grid-template-columns: 1fr; } .db-act { min-height: 180px; } .db-credit { min-width: 0; width: 100%; } }
+@media (max-width: 860px) { .db-actions { grid-template-columns: 1fr; } .db-act { min-height: 180px; padding-top: 58px; } .db-credit { min-width: 0; width: 100%; } }
 .db-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 @media (max-width: 760px) { .db-stats { grid-template-columns: 1fr 1fr; } }
 .db-stat { padding: 18px 20px; border-radius: 18px; background: rgb(22, 22, 20); border: 1px solid var(--rule); display: grid; gap: 2px; }
@@ -278,7 +278,7 @@
 .db-cover-img:hover { transform: translateY(-5px) rotate(-1deg); box-shadow: 0 34px 60px -24px rgba(0,0,0,0.85); }
 .db-cover-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .db-cover-img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.35), transparent 30%); pointer-events: none; }
-.db-mast { position: absolute; z-index: 1; left: 0; right: 0; top: 4%; text-align: center; font-family: var(--ed-serif) !important; font-weight: 600; font-size: 40px; line-height: 1; color: #fff; letter-spacing: -.03em; }
+.db-mast { position: absolute; z-index: 1; left: 0; right: 0; top: 4%; text-align: center; font-family: var(--ed-serif) !important; font-weight: 600; font-size: 33px; line-height: 1; color: #fff; letter-spacing: -.03em; }
 .db-no { position: absolute; z-index: 1; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 99px; background: rgba(22,22,20,0.92); font-size: 11px; font-weight: 600; color: var(--ink); }
 .db-cover .dk-open::after { display: none; }
 .db-cap { display: flex; justify-content: space-between; gap: 8px; align-items: start; }

@@ -1,8 +1,8 @@
-// Web app manifest: lets people install Lumio on their phone or desktop like an app.
+// Web app manifest: lets people install Editside on their phone or desktop like an app.
 export default function manifest() {
   return {
-    name: "Lumio · AI product ads",
-    short_name: "Lumio",
+    name: "Editside · AI product ads",
+    short_name: "Editside",
     description: "Free AI product photoshoots, UGC photos and video ads from one product photo.",
     start_url: "/studio",
     scope: "/",

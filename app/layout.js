@@ -7,10 +7,10 @@ import "./templates.css";
 import AppShell from "@/components/AppShell";
 
 export const metadata = {
-  title: "Lumio",
+  title: "Editside",
   description: "AI product photoshoots and UGC video ads, free",
-  applicationName: "Lumio",
-  appleWebApp: { capable: true, title: "Lumio", statusBarStyle: "black" },
+  applicationName: "Editside",
+  appleWebApp: { capable: true, title: "Editside", statusBarStyle: "black" },
   icons: { icon: [{ url: "/icon-192.png", sizes: "192x192" }], apple: "/apple-icon.png" },
 };
 export const viewport = { themeColor: "#0b0b0a", width: "device-width", initialScale: 1, viewportFit: "cover" };

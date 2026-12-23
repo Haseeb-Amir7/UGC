@@ -29,7 +29,7 @@ export default function LiveTemplate({ tpl, media = null, accent, still = false,
     async function start() {
       if (started) return; started = true;
       const [, ...got] = await Promise.all([loadFonts(), ...(media?.length ? media.slice(0, tpl.max).map(async (m) => m) : tpl.demo.map((d) => openDemo(d).catch(() => null)))]); if (!alive) return;
-      ms = got.filter(Boolean); const ws = words?.length ? words : tpl.script || [], T = { ...defaults(tpl), ...(texts || {}) }, D = tpl.tail ? Math.min(ws.at(-1).e + 0.4, 14) + tpl.tail : planOf(tpl, Math.max(ms.length, 1), T); await loadFonts(Object.values(T).join(" ") + ws.map((q) => q.w).join(" ")); if (!alive) return;
+      ms = got.filter(Boolean); const ws = words?.length ? words : tpl.script || [], T = { ...defaults(tpl), ...(texts || {}) }, D = tpl.cap ? Math.min(ws.at(-1).e + 0.5, 9) : tpl.tail ? Math.min(ws.at(-1).e + 0.4, 14) + tpl.tail : planOf(tpl, Math.max(ms.length, 1), T); await loadFonts(Object.values(T).join(" ") + ws.map((q) => q.w).join(" ")); if (!alive) return;
       S = makeState({ tpl, g, W: c.width, H: c.height, media: ms, texts: T, accent: accent || tpl.accent, bpm: tpl.bpm, words: ws, points: points || tpl.demoPoints || [], tail: tpl.tail || 0, D, mask: tpl.demoMask && !media?.length && ms[0] ? demoMask(ms[0]) : null });
       paint(S, D * tpl.poster); c.dataset.ready = "1"; sync();
       if (!still) leave = join({ on: () => { sync(); return held; }, draw: (now) => paint(S, Math.max(0, now - t0) % D) });

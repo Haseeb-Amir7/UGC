@@ -197,7 +197,7 @@ export default function Cleanup() {
     await prepImage(null, out);
   }
 
-  const base = (name || "lumio").replace(/\.[^.]+$/, "");
+  const base = (name || "editside").replace(/\.[^.]+$/, "");
   return (
     <main className="cu" data-testid="cleanup">
       <header className="cu-head">

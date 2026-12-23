@@ -1,5 +1,5 @@
 // Real photography used on the landing (Pexels, free licence). One place to swap for
-// Lumio's own generated shots later.
+// Editside's own generated shots later.
 // Numbers are Pexels ids, strings are Unsplash photo ids (free licence, hotlinked as Unsplash asks).
 export const px = (id, w = 900) => typeof id === "string"
   ? `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=72`
