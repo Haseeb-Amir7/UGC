@@ -310,3 +310,18 @@ Style reference (Pinterest and others):
 - Capabilities = The method rewritten: photography, UGC and models, video ads, retouch and cleanup (links to /cleanup).
 - Final section: composer + the real-hand product deck (picked photo appears on the front card).
 - gsap.ticker.lagSmoothing(0) so intros finish on time on slow devices.
+
+## v42: WebGL scenes after the hero
+- components/fx/gl.js: shared harness (renderer, resize, pause off-screen, dispose).
+- Capabilities (components/home/LiquidDeck.js): one photo plane that melts into the next chapter's photo with an fbm liquid wipe and a lime seam, ripples under the cursor, tilts in 3D, bends and RGB-splits with scroll speed. Reads data-ch from the section.
+- Selected work (components/home/Helix.js): 20 real shots on a double helix; scroll screws it up through the frame, photos bend with scroll speed, the photo facing you is named underneath.
+- Process (components/home/ParticleMorph.js): 37k particles (14k on phones) sampled from three photos of the same product (still, on model, UGC; Unsplash fallback if a host blocks canvas access), matched by brightness rank so they swirl through depth into the next picture; cursor pushes them away. Steps on the left follow the scroll.
+- Four WebGL canvases in total, each paused when off-screen.
+
+## v43: hero + four tile scenes, nothing else
+- v42's scenes were dropped (felt generic). Landing is now: nav, hero light field, How it works (Shatter), Capabilities (Billboard), Selected work (Ribbon), Every format (Carpet), clean Start with the composer, footer.
+- Shatter: the product photo cracks into ~640 glass shards (one mesh, per-shard centroid/axis/random), drifts apart through depth, spins a full turn and lands as the ad photo. Three captions follow.
+- Billboard: a 14x8 wall of tiles flips in a diagonal wave; front faces show the current capability photo, back faces the next (back uv mirrored per tile). Cursor raises a ripple.
+- Ribbon: 34 shots on a Möbius loop (half twist) around the headline; the tile nearest the viewer is named.
+- Carpet: 1440 tiles of ads to the horizon with rolling swells; the camera glides low and rises overhead with scroll; the cursor lifts a bump under it.
+- All scenes share components/fx/gl.js (makeAtlas, ATLAS_GLSL, COVER_GLSL) and pause off-screen.

@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Tunnel from "@/components/home/Tunnel";
-import HeroReach from "@/components/home/HeroReach";
 import HeroField from "@/components/home/HeroField";
-import PhoneInHand from "@/components/home/PhoneInHand";
-import Manifesto from "@/components/home/Manifesto";
+import Shatter from "@/components/home/Shatter";
+import Billboard from "@/components/home/Billboard";
+import Ribbon from "@/components/home/Ribbon";
+import Carpet from "@/components/home/Carpet";
 import { splitChars, splitWords } from "@/components/fx/split";
 import { usePinProgress } from "@/components/fx/pin";
 
@@ -86,12 +86,6 @@ function Hero() {
   );
 }
 
-const STEPS = [
-  ["01", "Upload one photo", "Any clear phone shot works. Your label, shape and colour are locked from the first frame."],
-  ["02", "Direct the shoot", "Pick a look and a model, or let the AI creative director plan the whole shoot for you."],
-  ["03", "Take the ads", "Photos, UGC and video ads, checked frame by frame and sized for every feed."],
-];
-
 export default function Home() {
   const root = useRef(null);
   useEffect(() => {
@@ -127,19 +121,14 @@ export default function Home() {
           gsap.fromTo(ws, { opacity: 0.12 }, { opacity: 1, stagger: 0.08, ease: "none", scrollTrigger: { trigger: p, start: "top 90%", end: "top 60%", scrub: true } });
         });
         gsap.utils.toArray(".ed-kicker").forEach((k) => gsap.from(k, { letterSpacing: "0.5em", opacity: 0, duration: 1.2, ease: "power3.out", scrollTrigger: { trigger: k, start: "top 92%" } }));
-        gsap.from(".pr-step", { y: 50, opacity: 0, duration: 1.1, stagger: 0.14, ease: "expo.out", scrollTrigger: { trigger: ".pr-list", start: "top 82%" } });
-        gsap.from(".pr-step .pr-n", { "--line": 0, duration: 1.4, stagger: 0.14, ease: "power3.inOut", scrollTrigger: { trigger: ".pr-list", start: "top 82%" } });
-        gsap.from(".fc .h-composer", { y: 40, opacity: 0, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".fc", start: "top 70%" } });
-        gsap.from(".fc .hr-deck", { y: 80, rotateY: -25, opacity: 0, duration: 1.4, ease: "expo.out", clearProps: "transform,opacity", scrollTrigger: { trigger: ".fc", start: "top 75%" } });
-        gsap.from(".fc .hr-hand img", { xPercent: -25, yPercent: 10, opacity: 0, duration: 1.8, ease: "expo.out", clearProps: "transform,opacity", scrollTrigger: { trigger: ".fc", start: "top 75%" } });
+        gsap.from([".fc2 .h-composer", ".fc2-steps li"], { y: 40, opacity: 0, duration: 1.1, stagger: 0.08, ease: "expo.out", scrollTrigger: { trigger: ".fc2", start: "top 70%" } });
         gsap.fromTo(".ed-foot-word", { yPercent: 40 }, { yPercent: 0, ease: "none", scrollTrigger: { trigger: ".ed-foot", start: "top bottom", end: "bottom bottom", scrub: true } });
         gsap.to(".scroll-bar", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: 0.3 } });
         // nav condenses into a floating bar once you leave the top
         ScrollTrigger.create({ start: 80, end: "max", onToggle: (st) => document.querySelector(".ed-mast")?.classList.toggle("solid", st.isActive) });
       }, root);
     })();
-    // the product deck in the final section follows the cursor in 3D
-    const h = document.querySelector(".fc");
+    const h = null;
     const tilt = (e) => { const r = h.getBoundingClientRect(); h.style.setProperty("--rx", `${((e.clientY - r.top) / r.height - 0.5) * -10}deg`); h.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - 0.5) * 16}deg`); };
     if (!reduce && window.matchMedia("(pointer: fine)").matches) h?.addEventListener("pointermove", tilt);
     return () => { cancelAnimationFrame(raf); lenis?.destroy(); window.__lenis = null; ctx?.revert(); h?.removeEventListener("pointermove", tilt); };
@@ -150,37 +139,26 @@ export default function Home() {
       <div className="scroll-bar" aria-hidden="true" />
       <header className="ed-mast" data-testid="nav">
         <Logo />
-        <nav aria-label="Main"><a href="#work">Work</a><a href="#capabilities">Capabilities</a><a href="#process">Process</a><a href="/pricing">Pricing</a></nav>
+        <nav aria-label="Main"><a href="#how">How it works</a><a href="#capabilities">Capabilities</a><a href="#work">Work</a><a href="/pricing">Pricing</a></nav>
         <a href="/studio" className="ed-mast-cta magnetic">Start a shoot</a>
       </header>
 
       <Hero />
 
-      <section className="ed-sec full" id="feed">
-        <div className="ed-head"><span className="ed-kicker">In the feed</span><h2>Made to stop<br /><i>the thumb.</i></h2><p>Native vertical ads with captions, voice and your product in every frame.</p></div>
-        <PhoneInHand />
-      </section>
+      <Shatter />
 
-      <Manifesto />
+      <Billboard />
 
-      <section className="ed-sec ed-gallery full" id="work">
-        <div className="ed-head"><span className="ed-kicker">Selected work</span><h2>A season of shoots.<br /><i>One photo each.</i></h2></div>
-        <Tunnel />
-      </section>
+      <Ribbon />
 
-      <section className="ed-sec pr" id="process">
-        <div className="ed-head left"><span className="ed-kicker">Process</span><h2>Three steps.<br /><i>No production crew.</i></h2></div>
-        <ol className="pr-list">{STEPS.map(([n, t, d]) => <li key={n} className="pr-step"><span className="pr-n">{n}</span><b>{t}</b><p>{d}</p></li>)}</ol>
-      </section>
+      <Carpet />
 
-      <section className="fc" id="start">
-        <div className="fc-copy">
-          <span className="ed-kicker">Start</span>
-          <h2>Your product.<br /><i>Our studio.</i></h2>
-          <p>Drop a photo and the first shoot is on us. 30 free credits every 5 hours, no card.</p>
-          <Composer />
-        </div>
-        <HeroReach />
+      <section className="fc2" id="start">
+        <span className="ed-kicker">Start</span>
+        <h2>Your product.<br /><i>Our studio.</i></h2>
+        <p>Drop a photo and the first shoot is on us. 30 free credits every 5 hours, no card.</p>
+        <Composer />
+        <ol className="fc2-steps"><li><span>01</span>Upload one photo</li><li><span>02</span>Direct the shoot</li><li><span>03</span>Download your ads</li></ol>
       </section>
 
       <footer className="ed-foot">
