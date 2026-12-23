@@ -302,3 +302,11 @@ Style reference (Pinterest and others):
 - Rebuild: lib/cleanup/ai.js runs MI-GAN (Picsart AI Research, MIT, migan_pipeline_v2.onnx ~28 MB from Hugging Face, cached in Cache Storage) with ONNX Runtime Web 1.31.1 from jsDelivr, WebGPU when available, else WASM. Engine picker: "AI rebuild" or "Fast" (pure JS). Falls back to Fast if the model cannot load. Override the model URL with NEXT_PUBLIC_MIGAN_URL.
 - Guide video: /cleanup/guide (noindex) renders a 1280x720 MP4 in the browser: real Pexels clips (Unsplash stills if a host blocks canvas access) stamped with our own sample mark, the real remover, Gemini TTS voice (one request, split by pauses), kinetic word-by-word captions, a soft pad music bed. Put the result at public/promo/remover-guide.mp4 (and a poster remover-guide.jpg) and the landing section shows it automatically.
 - Tests: plumbing verified with a stand-in ONNX model with the same inputs/outputs (image, mask, result), mock Groq detection, mock (espeak) TTS and local footage. The real MI-GAN model, real Groq answers and real Pexels CORS need the live site.
+
+## v41: agency refinement, shorter landing, WebGL hero
+- Landing cut from 17 blocks to 8: nav, hero, In the feed, Capabilities, Selected work, Process, Start, footer. Removed: ticker, magazine issue, numbers reel, contact sheet, behind-the-scenes demo, watermark promo, before/after, contents, style wall, compare table, pricing (lives at /pricing), FAQ.
+- Hero (components/home/HeroField.js): one instanced WebGL draw call of ~336 real product shots. Scroll drives a single uniform: galaxy -> photomosaic of one product photo (held) -> sphere of ads around the camera. Mouse parallax, depth fog to paper, pauses off-screen, fallback image without WebGL, reduced motion keeps it static.
+- Nav: transparent at the top, condenses into a floating pill on scroll. Copy rewritten as a creative production studio; headlines pair heavy roman with light italic.
+- Capabilities = The method rewritten: photography, UGC and models, video ads, retouch and cleanup (links to /cleanup).
+- Final section: composer + the real-hand product deck (picked photo appears on the front card).
+- gsap.ticker.lagSmoothing(0) so intros finish on time on slow devices.

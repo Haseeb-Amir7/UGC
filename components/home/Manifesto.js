@@ -6,10 +6,10 @@ import { px, U } from "@/components/home/media";
 // changes pose with them. Headlines start as outlines and fill with ink as you read,
 // a lime rail tracks the chapter, a beam of light sweeps across between chapters.
 const CH = [
-  { n: "I / IV", h: ["Your product.", "Not a lookalike."], p: "One photo locks your label, shape and colour. Every frame Lumio makes is compared against it, so the product in the ad is the product you sell.", img: U.budsCase, alt: "Black earbuds case, studio shot", tag: "Earbuds · studio", img2: U.budsOpen, alt2: "Open earbuds case on dark set" },
-  { n: "II / IV", h: ["Lit like", "a campaign."], p: "Studio sets, colour backdrops and models cast to your brief. Light that respects glass, gloss and skin, in the look of a real shoot.", img: U.phonesYellow, alt: "Headphones on a yellow backdrop", tag: "Headphones · colour set", img2: U.shoeBeige, alt2: "Sneaker on an orange set" },
-  { n: "III / IV", h: ["Checked,", "frame by frame."], p: "An AI reviewer scores every shot against your product. Weak frames are reshot once, automatically, before you ever see them.", img: U.serum, alt: "Serum bottle on a pedestal", tag: "Skincare · still life", qa: true, img2: U.jar, alt2: "Cream jar on stone" },
-  { n: "IV / IV", h: ["Every ad.", "Everywhere."], p: "Stills, UGC, covers and short video ads, sized for every feed. One photo in. A season of content out.", img: U.perfHand, alt: "Hand holding a fragrance bottle", tag: "Fragrance · in hand", img2: U.holdBottle, alt2: "Hands holding a dropper bottle" },
+  { n: "I / IV", h: ["Product", "photography."], p: "Studio sets, colour backdrops and still life, lit like a campaign. Your label, shape and colour stay exactly yours.", img: U.serum, alt: "Serum bottle on a pedestal in soft light", tag: "Skincare · still life", img2: U.phonesYellow, alt2: "Headphones on a yellow backdrop" },
+  { n: "II / IV", h: ["UGC and", "models."], p: "Creator-style shots with AI models cast to your brief. The same face across every frame of a shoot.", img: U.holdBottle, alt: "Hands holding a dropper bottle", tag: "Skincare · in hand", img2: U.perfHand, alt2: "Hand holding a fragrance bottle" },
+  { n: "III / IV", h: ["Video", "ads."], p: "Vertical ads with motion, captions and an AI voice, ready for Reels, TikTok and Shorts.", img: U.shoeBeige, alt: "Sneaker on an orange set", tag: "Sneakers · campaign", img2: U.watchRound, alt2: "Smartwatch on a dark table" },
+  { n: "IV / IV", h: ["Retouch and", "cleanup."], p: "Logos, date stamps and stray text lifted off your own photos and videos, rebuilt so no one can tell.", img: U.budsCase, alt: "Earbuds case on a sage set", tag: "Earbuds · retouch", link: "/cleanup", img2: U.camera, alt2: "Camera on white" },
 ];
 
 export default function Manifesto() {
@@ -44,18 +44,19 @@ export default function Manifesto() {
   }, []);
 
   return (
-    <section className="mf" id="method" ref={root} data-ch="0" data-testid="manifesto">
+    <section className="mf" id="capabilities" ref={root} data-ch="0" data-testid="manifesto">
       <div className="mf-rail" aria-hidden="true"><div className="mf-rail-in"><i /></div></div>
       <div className="mf-text">
         <header className="mf-intro">
-          <span className="ed-kicker">The method</span>
-          <h2 className="mf-title" data-split>One product.<br /><i>Four ways to win.</i></h2>
+          <span className="ed-kicker">Capabilities</span>
+          <h2 className="mf-title" data-split>Everything a launch needs.<br /><i>From one photo.</i></h2>
         </header>
         {CH.map((c, i) => (
           <article className={`mf-ch${c.qa ? " qa" : ""}`} key={c.n} data-i={i}>
             <span className="mf-n">{c.n}</span>
             <h3 className="mf-h">{c.h.map((l, k) => <span key={k}>{l}</span>)}</h3>
             <p className="mf-p">{c.p}</p>
+            {c.link && <a className="mf-link" href={c.link}>Open the watermark remover →</a>}
             <div className="mf-proof">
               <figure className="mf-shot sm" data-tilt><img src={px(c.img2, 420)} alt={c.alt2} loading="lazy" /></figure>
               <figure className="mf-shot mob" data-tilt><img src={px(c.img, 520)} alt={c.alt} loading="lazy" /><figcaption>{c.tag}</figcaption></figure>
@@ -70,7 +71,7 @@ export default function Manifesto() {
             {CH.map((c, i) => (
               <figure className={`mf-big b${i}`} key={c.n}>
                 <img src={px(c.img, 900)} alt={c.alt} loading="lazy" />
-                <figcaption><b>{c.tag}</b>{c.qa ? <em>QA 9.6 ✓</em> : <em>4:5</em>}</figcaption>
+                <figcaption><b>{c.tag}</b><em>{["Studio", "On model", "Video", "Retouch"][i]}</em></figcaption>
                 {c.qa && <span className="mf-scan" aria-hidden="true" />}
               </figure>
             ))}
