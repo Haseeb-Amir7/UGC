@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { px, U, TUB } from "./media";
-import { mountGL, makeAtlas, ATLAS_GLSL } from "@/components/fx/gl";
+import { mountGL, PAPER, makeAtlas, ATLAS_GLSL } from "@/components/fx/gl";
 import { usePinProgress } from "@/components/fx/pin";
 
 // Selected work on a Möbius ribbon: real shots chained along a loop with a half twist, slowly
@@ -38,6 +38,8 @@ const FRAG = /* glsl */`
     vec2 q = abs(vUv - .5) - .44; if (length(max(q, 0.)) > .06) discard;
     vec3 c = texture2D(uAtlas, atlasUv(vCell, uv)).rgb;
     c *= .78 + .22 * abs(vFace);
+    // hairline of light so dark photos keep their edge on black
+    vec2 rq = min(vUv, 1. - vUv); c += .16 * smoothstep(.022, .0, min(rq.x, rq.y));
     c = mix(c, uPaper, smoothstep(uNear, uFar, vDepth) * .75);
     gl_FragColor = vec4(c, 1.);
   }`;
@@ -63,7 +65,7 @@ export default function Ribbon() {
       geo.instanceCount = N;
       const atlas = makeAtlas(THREE, SHOTS.map(([id]) => px(id, gl.small ? 300 : 520)), gl.small ? 1024 : 2048);
       const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
-        uniforms: { uAtlas: { value: atlas }, uR: { value: R }, uTwist: { value: 1 }, uTime: { value: 0 }, uPaper: { value: new THREE.Vector3(0.961, 0.949, 0.918) }, uNear: { value: 9 }, uFar: { value: 20 } } });
+        uniforms: { uAtlas: { value: atlas }, uR: { value: R }, uTwist: { value: 1 }, uTime: { value: 0 }, uPaper: { value: new THREE.Vector3(...PAPER) }, uNear: { value: 9 }, uFar: { value: 20 } } });
       const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false;
       const group = new THREE.Group(); group.add(mesh); scene.add(group); gl.track(plane, geo, mat, atlas);
       cam.position.set(0, 0, gl.small ? 17 : 13);

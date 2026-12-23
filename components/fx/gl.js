@@ -1,3 +1,7 @@
+// Page colour as raw sRGB, used by every scene to fade distance into the background.
+export const PAPER = [11 / 255, 11 / 255, 10 / 255];
+
+// Textures are passed through untouched (no linear decode), so photos keep their true colours.
 // Small shared WebGL harness for the landing scenes: renderer, resize, pause off-screen, cleanup.
 export async function mountGL(el, { camera = "persp", fov = 35, alpha = true, dprMax = 1.75 } = {}) {
   const THREE = await import("three");
@@ -39,14 +43,14 @@ export function loadImage(src) {
 }
 
 export function texFrom(THREE, img) {
-  const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new THREE.Texture(img); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
 // 4x4 atlas of real shots, painted in as each photo arrives (cell k at column k%4, row k/4 from the top)
 export function makeAtlas(THREE, urls, size = 2048) {
   const c = document.createElement("canvas"); c.width = c.height = size; const g = c.getContext("2d");
-  g.fillStyle = "#e6e0d3"; g.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  g.fillStyle = "#1c1c1a"; g.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 4;
   const cs = size / 4;
   urls.slice(0, 16).forEach((u, k) => loadImage(u).then((img) => {
     if (!img) return; const s = Math.max(cs / img.naturalWidth, cs / img.naturalHeight), sw = cs / s, sh = cs / s;

@@ -1,5 +1,15 @@
 /* v44 type system. One family (Inter, optical sizing on), one heading weight (600), one scale.
    Loaded last so every page follows it: landing, studio, video, remover, pricing, dashboard. */
+/* v45 dark theme: warm near-black, off-white text, lime light */
+:root {
+  color-scheme: dark;
+  --bg: #0b0b0a; --paper: #0b0b0a; --paper-2: #141412; --side: #111110; --panel: #161614; --surface: #161614; --surface-2: #1d1d1a; --surface-3: #282824;
+  --line: rgba(255,255,255,.09); --line-2: rgba(255,255,255,.16); --rule: rgba(255,255,255,.12); --hair: rgba(255,255,255,.08);
+  --text: #f4f2ea; --ink: #f4f2ea; --ink-2: #c5c2b8; --ink-3: #96938a; --muted: #a3a097; --dim: #7f7c74;
+  --accent: #d4ff3a; --accent-deep: #c4ee2f; --accent-ink: #0b0b0a; --lime: #d4ff3a; --lime-d: #c4ee2f;
+  --ok: #4cc27e; --warn: #e0a94a; --err: #ff7b72;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.35); --shadow-lg: 0 2px 6px rgba(0,0,0,.4), 0 30px 80px rgba(0,0,0,.6);
+}
 :root {
   --t-hero: clamp(42px, 5vw, 72px);
   --t-h2: clamp(32px, 3.4vw, 48px);
@@ -17,7 +27,7 @@ button, input, select, textarea { font-family: inherit; }
 .hf-h1 em { font-style: normal; font-weight: 600; letter-spacing: inherit; color: var(--ink-3); }
 .hf .l { display: block; line-height: 1.08; }
 .hf .wm { padding-bottom: .14em; margin-bottom: -.14em; vertical-align: top; }
-.rb-copy .ed-kicker { padding: 6px 14px; border-radius: 99px; background: rgba(245,242,234,.92); }
+.rb-copy .ed-kicker { padding: 6px 14px; border-radius: 99px; background: rgba(11,11,10,.88); }
 .rb-copy h2, .cp2-copy h2, .v41 .ed-head h2 { font-size: var(--t-h2); font-weight: 600; line-height: 1.1; letter-spacing: -.03em; }
 .fc2 h2 { font-size: clamp(38px, 4.4vw, 64px); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
 .rb-copy h2 i, .cp2-copy h2 i, .fc2 h2 i { font-weight: 600; color: var(--ink-3); }
@@ -48,3 +58,9 @@ button, input, select, textarea { font-family: inherit; }
   .sh-lines { font-size: 28px; }
   .fc2 h2 { font-size: 40px; }
 }
+
+/* dark specifics */
+body { background: var(--bg); color: var(--text); }
+::selection { background: var(--lime); color: #0b0b0a; }
+.plan.featured { background: #1d1d1a; color: var(--ink); border-color: rgba(212,255,58,.55); }
+.cp2-pin::after { height: 68vh; background: linear-gradient(var(--paper) 50%, rgba(11,11,10,0)); }

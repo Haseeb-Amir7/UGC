@@ -71,7 +71,7 @@ export default function Billboard() {
           uA: { value: tex[0] }, uB: { value: tex[1] }, uSA: { value: cols / rows }, uIA: { value: 0.8 }, uIB: { value: 0.8 } } });
       const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false;
       const group = new THREE.Group(); group.add(mesh); scene.add(group); gl.track(plane, geo, mat);
-      CAPS.forEach((c, k) => loadImage(px(c.id, gl.small ? 1000 : 1800)).then((img) => { if (!img || !alive) return; tex[k].image = img; tex[k].colorSpace = THREE.SRGBColorSpace; tex[k].anisotropy = 4; tex[k].needsUpdate = true; asp[k] = img.naturalWidth / img.naturalHeight; gl.track(tex[k]); }));
+      CAPS.forEach((c, k) => loadImage(px(c.id, gl.small ? 1000 : 1800)).then((img) => { if (!img || !alive) return; tex[k].image = img; tex[k].colorSpace = THREE.NoColorSpace; tex[k].anisotropy = 4; tex[k].needsUpdate = true; asp[k] = img.naturalWidth / img.naturalHeight; gl.track(tex[k]); }));
       cam.position.set(0, 0, 10);
       gl.onResize = (w, h) => { const vh = 2 * Math.tan((cam.fov * Math.PI) / 360) * 10, vw = vh * (w / h); group.scale.setScalar(Math.min((vh * 0.8) / rows, (vw * (gl.small ? 0.92 : 0.62)) / cols)); group.position.x = gl.small ? 0 : vw * 0.14; };
       gl.onResize(gl.size.w, gl.size.h);

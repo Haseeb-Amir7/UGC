@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { px, U, TUB } from "./media";
-import { mountGL, makeAtlas, ATLAS_GLSL } from "@/components/fx/gl";
+import { mountGL, PAPER, makeAtlas, ATLAS_GLSL } from "@/components/fx/gl";
 import { usePinProgress } from "@/components/fx/pin";
 
 // Every format, every feed: a carpet of real ads stretching to the horizon. The camera glides low
@@ -37,6 +37,8 @@ const FRAG = /* glsl */`
   void main(){
     vec2 q = abs(vUv - .5) - .42; if (length(max(q, 0.)) > .08) discard;
     vec3 c = texture2D(uAtlas, atlasUv(vCell, vUv)).rgb * (.8 + .25 * vLift);
+    // hairline of light so dark photos keep their edge on black
+    vec2 rq = min(vUv, 1. - vUv); c += .16 * smoothstep(.022, .0, min(rq.x, rq.y));
     c = mix(c, uPaper, smoothstep(uFar * .35, uFar, vDepth));
     gl_FragColor = vec4(c, 1.);
   }`;
@@ -62,7 +64,7 @@ export default function Carpet() {
       const atlas = makeAtlas(THREE, SHOTS.map((id) => px(id, gl.small ? 300 : 480)), gl.small ? 1024 : 2048);
       const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
         uniforms: { uAtlas: { value: atlas }, uTime: { value: 0 }, uTravel: { value: 0 }, uSize: { value: new THREE.Vector2(cols, rows * 1.18) }, uAmp: { value: 1 },
-          uPaper: { value: new THREE.Vector3(0.961, 0.949, 0.918) }, uFar: { value: 34 }, uMouse: { value: new THREE.Vector2(0, -999) } } });
+          uPaper: { value: new THREE.Vector3(...PAPER) }, uFar: { value: 34 }, uMouse: { value: new THREE.Vector2(0, -999) } } });
       const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; scene.add(mesh); gl.track(plane, geo, mat, atlas);
       let sp = 0, mx = 0, my = 0, ex = 0;
       const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();

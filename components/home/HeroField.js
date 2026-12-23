@@ -47,7 +47,7 @@ const FRAG = /* glsl */`
     vec3 col = mix(texture2D(uAtlas, vOwn).rgb, texture2D(uBig, vBig).rgb, vMix);
     // soft inner edge so tiles read as printed photos
     float edge = smoothstep(0., .04, min(min(vUv.x, 1. - vUv.x), min(vUv.y, 1. - vUv.y)));
-    col *= mix(.86, 1., edge);
+    col += (1. - edge) * .10 * (1. - vMix);
     col = mix(col, uPaper, smoothstep(uFar * .45, uFar, vDepth) * .9);
     gl_FragColor = vec4(col, 1.);
   }`;
@@ -68,7 +68,7 @@ export default function HeroField({ progressRef, onReady }) {
       const small = window.innerWidth < 760;
       renderer.setPixelRatio(Math.min(small ? 1.5 : 1.75, window.devicePixelRatio || 1));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      const paper = new THREE.Color("#f5f2ea");
+      const paper = new THREE.Color("#0b0b0a");
       renderer.setClearColor(paper, 1);
       el.appendChild(renderer.domElement);
       const scene = new THREE.Scene();
@@ -109,11 +109,11 @@ export default function HeroField({ progressRef, onReady }) {
       geo.instanceCount = N;
 
       // ---- textures: atlas of 16 real shots + the one hero photo, filled in as they arrive
-      const mkCanvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#e6e0d3"; g.fillRect(0, 0, w, h); return [c, g]; };
+      const mkCanvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#1c1c1a"; g.fillRect(0, 0, w, h); return [c, g]; };
       const AT = small ? 1024 : 2048, cs = AT / 4;
       const [atC, atG] = mkCanvas(AT, AT), [bgC, bgG] = mkCanvas(small ? 1024 : 2048, Math.round((small ? 1024 : 2048) * (gh / gw)));
       const atlas = new THREE.CanvasTexture(atC), big = new THREE.CanvasTexture(bgC);
-      for (const t of [atlas, big]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; }
+      for (const t of [atlas, big]) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; }
       const cover = (g, img, x, y, w, h) => { const k = Math.max(w / img.naturalWidth, h / img.naturalHeight), sw = w / k, sh = h / k; g.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h); };
       const load = (src) => new Promise((ok) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
       let loaded = 0;
@@ -124,7 +124,7 @@ export default function HeroField({ progressRef, onReady }) {
       load(px(HERO, small ? 1100 : 2000)).then((img) => { if (!alive || !img) return; cover(bgG, img, 0, 0, bgC.width, bgC.height); big.needsUpdate = true; });
 
       const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
-        uniforms: { uT: { value: 0 }, uTime: { value: 0 }, uAtlas: { value: atlas }, uBig: { value: big }, uPaper: { value: new THREE.Vector3(paper.r, paper.g, paper.b) }, uFar: { value: 30 } } });
+        uniforms: { uT: { value: 0 }, uTime: { value: 0 }, uAtlas: { value: atlas }, uBig: { value: big }, uPaper: { value: new THREE.Vector3(11 / 255, 11 / 255, 10 / 255) }, uFar: { value: 30 } } });
       const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false;
       const world = new THREE.Group(); world.add(mesh); scene.add(world);
 

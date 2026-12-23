@@ -331,3 +331,8 @@ Style reference (Pinterest and others):
 - app/type.css (loaded last) holds the scale: hero 72, section 48, page 36, h3 24, lead 18, body 16, small 14. Headings are weight 600, tracking -3/-2/-1% by size, line height about 1.1. No italics, no wide-tracked mono labels on the landing.
 - Reference measured on capcut.com: Inter SemiBold, h1 72/79 -3%, h2 48/53, 40, 36, h3 26, body 16/14.
 - Nav intro uses fromTo + clearProps (CSS transition on .magnetic froze the button 14 px up). Shatter photo sits right of the copy on desktop.
+
+## v45: dark theme sitewide
+- Tokens live in app/type.css (:root, loaded last): bg #0b0b0a, surfaces #161614 / #1d1d1a / #282824, text #f4f2ea, lime #d4ff3a. color-scheme: dark. Primary buttons are off-white with near-black text; lime is for accents.
+- Hardcoded light colours in the four older stylesheets were converted declaration by declaration. The last light version is git tag light-v44.
+- Scenes: components/fx/gl.js exports PAPER (raw sRGB fog colour); textures use NoColorSpace so photos show their true colours. Tiles get a hairline of light so dark photos keep an edge on black.
