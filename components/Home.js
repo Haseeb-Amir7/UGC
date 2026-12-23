@@ -4,6 +4,7 @@ import HeroField from "@/components/home/HeroField";
 import Shatter from "@/components/home/Shatter";
 import Billboard from "@/components/home/Billboard";
 import Ribbon from "@/components/home/Ribbon";
+import AutoStory from "@/components/home/AutoStory";
 import TemplateWall from "@/components/home/TemplateWall";
 import Carpet from "@/components/home/Carpet";
 import { splitChars, splitWords } from "@/components/fx/split";
@@ -140,7 +141,7 @@ export default function Home() {
       <div className="scroll-bar" aria-hidden="true" />
       <header className="ed-mast" data-testid="nav">
         <Logo />
-        <nav aria-label="Main"><a href="#how">How it works</a><a href="#capabilities">Capabilities</a><a href="#work">Work</a><a href="#templates">Templates</a><a href="/pricing">Pricing</a></nav>
+        <nav aria-label="Main"><a href="#how">How it works</a><a href="#capabilities">Capabilities</a><a href="#work">Work</a><a href="#auto">Auto edit</a><a href="#templates">Templates</a><a href="/pricing">Pricing</a></nav>
         <a href="/studio" className="ed-mast-cta magnetic">Start a shoot</a>
       </header>
 
@@ -151,6 +152,8 @@ export default function Home() {
       <Billboard />
 
       <Ribbon />
+
+      <AutoStory />
 
       <TemplateWall />
 
@@ -167,7 +170,7 @@ export default function Home() {
       <footer className="ed-foot">
         <div className="ed-foot-row">
           <Logo />
-          <nav aria-label="Footer"><a href="/studio">Photoshoots</a><a href="/video">Video ads</a><a href="/templates">Video templates</a><a href="/cleanup">Watermark remover</a><a href="/pricing">Pricing</a><a href="/dashboard">Dashboard</a></nav>
+          <nav aria-label="Footer"><a href="/studio">Photoshoots</a><a href="/video">Video ads</a><a href="/auto">Auto edit</a><a href="/templates">Video templates</a><a href="/cleanup">Watermark remover</a><a href="/pricing">Pricing</a><a href="/dashboard">Dashboard</a></nav>
         </div>
         <div className="ed-foot-word" aria-hidden="true">Lumio</div>
         <small>© {new Date().getFullYear()} Lumio. Example photography and clips by Unsplash and Pexels contributors under their free licences. AI models are fictional.</small>

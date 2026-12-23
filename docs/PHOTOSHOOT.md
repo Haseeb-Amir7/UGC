@@ -346,3 +346,11 @@ Style reference (Pinterest and others):
 - Optional stock search: `/api/stock`, needs the free `PEXELS_API_KEY`. Without it the search is hidden.
 - Landing: `components/home/TemplateWall.js`. A dropped photo re-edits the whole wall and travels to the editor through the IndexedDB handoff key `template`.
 - Add a template: write a `draw` function, add an entry to `TEMPLATES`.
+
+## v47: Auto Edit
+- `/auto`: upload a talking video (max 3 minutes) and get captions, silence cuts, highlights, title, points and a look for one of 8 fields.
+- Pipeline: `lib/auto/listen.js` (Groq Whisper; if the free quota is out, Whisper base runs in the browser through transformers.js, about 77 MB once) -> `/api/edit-plan` (free LLM chain: Groq gpt-oss, OpenRouter free models, Gemini) -> `lib/auto/edit.js` (pure timing: cuts, source/edit time mapping, re-timed words; `node tests/auto-edit.mjs`).
+- `/api/edit-plan` modes: `plan` (field, title, name only if spoken, points, key words) and `caption` (same number of lines back in Roman Urdu, Urdu or English, so timing survives). Without any model `plainPlan` builds a plan from the words.
+- Looks: `lib/templates/fields.js`, two per field, shared texts and points. The Islamic looks have no music.
+- Landing: `components/home/AutoStory.js`.
+- Open source studied: OpenCaptions (MIT), tscaps (editor AGPL, presets MIT). No code was copied.

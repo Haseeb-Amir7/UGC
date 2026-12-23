@@ -18,7 +18,7 @@ const hold = (m, d) => { if (m.kind !== "video") return; const n = Math.max(0, (
 
 export const planOf = (tpl, n, texts, bpm = tpl.bpm) => tpl.dur ? tpl.dur(Math.max(1, n), 60 / bpm, texts) : tpl.script.at(-1).e + 0.9;
 
-export default function LiveTemplate({ tpl, media = null, accent, still = false, enabled, w = 360 }) {
+export default function LiveTemplate({ tpl, media = null, accent, still = false, enabled, w = 360, words = null, texts = null, points = null, ratio = 16 / 9 }) {
   const ref = useRef(null), en = useRef(enabled); en.current = enabled;
   useEffect(() => {
     const c = ref.current, g = c.getContext("2d", { alpha: false }); let S = null, vis = false, held = false, alive = true, leave = null, ms = [], t0 = 0;
@@ -29,12 +29,12 @@ export default function LiveTemplate({ tpl, media = null, accent, still = false,
     async function start() {
       if (started) return; started = true;
       const [, ...got] = await Promise.all([loadFonts(), ...(media?.length ? media.slice(0, tpl.max).map(async (m) => m) : tpl.demo.map((d) => openDemo(d).catch(() => null)))]); if (!alive) return;
-      ms = got.filter(Boolean); const T = defaults(tpl), D = planOf(tpl, Math.max(ms.length, 1), T);
-      S = makeState({ tpl, g, W: c.width, H: c.height, media: ms, texts: T, accent: accent || tpl.accent, bpm: tpl.bpm, words: tpl.script || [], D, mask: tpl.demoMask && !media?.length && ms[0] ? demoMask(ms[0]) : null });
+      ms = got.filter(Boolean); const ws = words?.length ? words : tpl.script || [], T = { ...defaults(tpl), ...(texts || {}) }, D = tpl.tail ? Math.min(ws.at(-1).e + 0.4, 14) + tpl.tail : planOf(tpl, Math.max(ms.length, 1), T); await loadFonts(Object.values(T).join(" ") + ws.map((q) => q.w).join(" ")); if (!alive) return;
+      S = makeState({ tpl, g, W: c.width, H: c.height, media: ms, texts: T, accent: accent || tpl.accent, bpm: tpl.bpm, words: ws, points: points || tpl.demoPoints || [], tail: tpl.tail || 0, D, mask: tpl.demoMask && !media?.length && ms[0] ? demoMask(ms[0]) : null });
       paint(S, D * tpl.poster); c.dataset.ready = "1"; sync();
       if (!still) leave = join({ on: () => { sync(); return held; }, draw: (now) => paint(S, Math.max(0, now - t0) % D) });
     }
     return () => { alive = false; leave?.(); io.disconnect(); if (held) ms.forEach((m) => hold(m, -1)); };
-  }, [tpl, media, accent, still]);
-  return <canvas ref={ref} width={w} height={Math.round((w * 16) / 9)} className="lt" aria-hidden="true" />;
+  }, [tpl, media, accent, still, words, texts, points]);
+  return <canvas ref={ref} width={w} height={Math.round(w * ratio)} className="lt" aria-hidden="true" />;
 }

@@ -52,6 +52,7 @@ http.createServer((req, res) => {
     const buf = Buffer.concat(chunks);
     if (req.url.endsWith("/audio/transcriptions")) { // Groq Whisper shape; checks that the word option and a WAV arrive
       const raw = buf.toString("latin1"); if (!raw.includes("timestamp_granularities[]") || !raw.includes("RIFF")) return json(res, 400, { error: "bad" });
+      if (fs.existsSync("/tmp/words.json")) return json(res, 200, { language: "english", words: JSON.parse(fs.readFileSync("/tmp/words.json")) });
       const ws = "Hello this is a real test of the caption tool. It should follow my voice.".split(" "); return json(res, 200, { language: "english", text: ws.join(" "), words: ws.map((word, i) => ({ word, start: 0.3 + i * 0.35, end: 0.6 + i * 0.35 })) });
     }
     if (req.url.startsWith("/pexels/")) { if (req.headers.authorization !== "pexkey") return json(res, 401, {}); return json(res, 200, req.url.includes("videos") ? { videos: [{ id: 7290889, image: "https://images.pexels.com/videos/1.jpeg", url: "https://www.pexels.com/video/1/", user: { name: "Test Author" }, video_files: [{ file_type: "video/mp4", width: 360, height: 640, link: "https://videos.pexels.com/a.mp4" }, { file_type: "video/mp4", width: 720, height: 1280, link: "https://videos.pexels.com/b.mp4" }] }] } : { photos: [] }); }
@@ -144,6 +145,9 @@ http.createServer((req, res) => {
     const body = raw ? JSON.parse(raw) : {};
     console.log(req.method, req.url);
     // watermark detection (vision): fixed box matching tests' "© MY STUDIO" stamp at the bottom right
+    { const u = String((body.messages || []).at(-1)?.content || ""), say = (o) => json(res, 200, { choices: [{ message: { content: JSON.stringify(o) } }] }); // Auto Edit
+      if (u.startsWith("Rewrite every caption line")) { const ls = u.split("\n\n").slice(1).join("\n\n").split("\n").map((l) => l.replace(/^\d+: /, "")); return say({ lines: ls.map((l) => (u.includes("Urdu script") ? "ہماری نئی دکان اس جمعہ کو کھل رہی ہے" : u.includes("Roman Urdu") ? "hamari nayi dukaan is jumme ko khul rahi hai" : l)) }); }
+      if (u.startsWith("Plan the on-screen text")) return say(u.includes("Urdu script") ? { field: "announcement", kicker: "اعلان", title: "نئی دکان جمعہ کو کھل رہی ہے", name: "", cta: "جمعہ کو ملتے ہیں", points: [{ line: 0, text: "جمعہ کو افتتاح" }], keys: ["جمعہ", "دکان"] } : { field: "announcement", kicker: "Big news", title: "New store opens this Friday", name: "", cta: "See you on Friday", points: [{ line: 0, text: "Opens this Friday" }, { line: 1, text: "Six months of work" }, { line: 2, text: "First hour for students" }], keys: ["Friday", "months", "special", "friend", "jumme", "dukaan"] }); }
     if (req.url.startsWith("/groq/") && JSON.stringify(body.messages || []).includes("overlays that were added")) {
       console.log("GROQ-DETECT", body.model);
       return json(res, 200, { choices: [{ message: { content: JSON.stringify({ marks: [{ label: "© MY STUDIO text", kind: "text", box: [590, 890, 990, 960], confidence: 0.92 }] }) } }] });
