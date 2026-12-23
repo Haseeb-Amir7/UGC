@@ -3,6 +3,7 @@ import "./studio-fx.css";
 import "./landing.css";
 import "./editorial.css";
 import "./type.css";
+import "./templates.css";
 import AppShell from "@/components/AppShell";
 
 export const metadata = {

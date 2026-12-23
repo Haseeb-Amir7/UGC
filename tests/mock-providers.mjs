@@ -50,6 +50,11 @@ http.createServer((req, res) => {
   req.on("data", (c) => chunks.push(c));
   req.on("end", async () => {
     const buf = Buffer.concat(chunks);
+    if (req.url.endsWith("/audio/transcriptions")) { // Groq Whisper shape; checks that the word option and a WAV arrive
+      const raw = buf.toString("latin1"); if (!raw.includes("timestamp_granularities[]") || !raw.includes("RIFF")) return json(res, 400, { error: "bad" });
+      const ws = "Hello this is a real test of the caption tool. It should follow my voice.".split(" "); return json(res, 200, { language: "english", text: ws.join(" "), words: ws.map((word, i) => ({ word, start: 0.3 + i * 0.35, end: 0.6 + i * 0.35 })) });
+    }
+    if (req.url.startsWith("/pexels/")) { if (req.headers.authorization !== "pexkey") return json(res, 401, {}); return json(res, 200, req.url.includes("videos") ? { videos: [{ id: 7290889, image: "https://images.pexels.com/videos/1.jpeg", url: "https://www.pexels.com/video/1/", user: { name: "Test Author" }, video_files: [{ file_type: "video/mp4", width: 360, height: 640, link: "https://videos.pexels.com/a.mp4" }, { file_type: "video/mp4", width: 720, height: 1280, link: "https://videos.pexels.com/b.mp4" }] }] } : { photos: [] }); }
     if (req.url.startsWith("/cfquota/")) return json(res, 429, { errors: [{ code: 4006, message: "you have used up your daily free allocation of 10,000 neurons" }] });
     if (req.url.startsWith("/gw/v1/credits")) return json(res, 200, { balance: (4.62 - 0.02 * (globalThis.gw || 0)).toFixed(4), total_used: (0.38 + 0.02 * (globalThis.gw || 0)).toFixed(4) });
     if (req.url.startsWith("/gw/")) {

@@ -336,3 +336,13 @@ Style reference (Pinterest and others):
 - Tokens live in app/type.css (:root, loaded last): bg #0b0b0a, surfaces #161614 / #1d1d1a / #282824, text #f4f2ea, lime #d4ff3a. color-scheme: dark. Primary buttons are off-white with near-black text; lime is for accents.
 - Hardcoded light colours in the four older stylesheets were converted declaration by declaration. The last light version is git tag light-v44.
 - Scenes: components/fx/gl.js exports PAPER (raw sRGB fog colour); textures use NoColorSpace so photos show their true colours. Tiles get a hairline of light so dark photos keep an edge on black.
+
+## v46: video templates
+- `/templates`: twelve original templates (`lib/templates/list.js`), drawn in canvas 2D. The gallery, the editor preview and the MP4 export run the same `draw(S)` code. 9:16, 4:5 and 1:1.
+- No CapCut or VEED templates: they offer no free template API and their material licences do not allow re-hosting.
+- `lib/templates/kit.js` drawing helpers, `sound.js` synthesised tracks + beat detection for uploaded songs, `media.js` file opening, person cut-out and export, `captions.js` speech to timed words.
+- Captions: `/api/transcribe` sends 16 kHz mono WAV (max 90 s) to Groq Whisper (`GROQ_API_KEY`, already used elsewhere). Without the key the visitor pastes a script.
+- Behind You uses MediaPipe selfie segmentation from jsDelivr (Apache 2.0, about 6 MB, loaded on demand).
+- Optional stock search: `/api/stock`, needs the free `PEXELS_API_KEY`. Without it the search is hidden.
+- Landing: `components/home/TemplateWall.js`. A dropped photo re-edits the whole wall and travels to the editor through the IndexedDB handoff key `template`.
+- Add a template: write a `draw` function, add an entry to `TEMPLATES`.
