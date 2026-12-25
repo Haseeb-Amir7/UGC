@@ -68,7 +68,7 @@ Rules: about 15 seconds in total unless they give a length (2.5 words are one se
   }
   // graphics for a full look: which idea appears on which line
   if (b.mode === "scene") {
-    if (!lines.length) return Response.json({ error: "lines required" }, { status: 400 }); const looks = (Array.isArray(b.looks) ? b.looks : []).slice(0, 16).map((p) => str(p, 110));
+    if (!lines.length) return Response.json({ error: "lines required" }, { status: 400 }); const looks = (Array.isArray(b.looks) ? b.looks : []).slice(0, 20).map((p) => str(p, 110));
     const { data } = await completeJson([{ role: "system", content: `You are a motion designer for short talking videos. ${GUARD} Return only JSON.` }, { role: "user", content:
 `What the speaker says, line by line:
 ${numbered}

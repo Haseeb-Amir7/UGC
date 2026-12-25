@@ -41,10 +41,11 @@ export function Making({ m, ratio, onStop }) {
 }
 
 /* ---------- templates, drawn on the visitor's own footage ---------- */
-const DEMO = [{ g: "word" }, { g: "card", text: "Your idea, on screen", sub: "As you say it" }];
+const LINE = (t) => t.split(" ").map((w, i) => [w.replace("*", ""), i * 0.3, w[0] === "*" ? 1 : 0]);
+const DEMO = (m) => { const ins = m.ins?.find((x) => x !== "dial"), one = m.name.split(" ")[0]; return [{ g: "word", text: one, ws: LINE(`Edited in *${one}`), line: m.desc, s: 0, d: 2.2 }, { g: "word", text: "moves", ws: LINE("Your story *moves with voice"), line: "Your story moves with voice", ins, s: 2.25, d: 2 }, { g: "card", text: "Your idea, on screen", sub: "As you say it", s: 4.3, d: 1.7 }]; };
 export const LOOKS = (group) => (group === "talk" || !group ? SCENES : MONTAGE.filter((m) => m.group === group));
 const SAYS = "This is how your words look".split(" ").map((w, i) => ({ w, s: 0.2 + i * 0.42, e: 0.55 + i * 0.42, k: i === 4 }));
-const demoDoc = (m, still, plain) => { const base = sample(still, plain ? [{ w: " ", s: 90, e: 91 }] : SAYS, null), one = { ...base, clips: [{ ...base.clips[0], s: 0, e: 6 }], words: { p: plain ? [] : [...SAYS, ...SAYS.map((w) => ({ ...w, s: w.s + 3, e: w.e + 3 }))] } }; if (sceneById(m.id)) return { ...applyScene(one, m.id, { beats: DEMO.map((b, i) => ({ text: m.name, line: m.desc, ...b, a: "p", s: i * 3, d: 2.8, i, hold: true })) }), music: { id: null, vol: 0 } }; return dress({ ...base, trans: { id: m.trans[0], d: 0.5, all: true } }, m, { plan: { title: m.name, facts: [] } }); };
+const demoDoc = (m, still, plain) => { const base = sample(still, plain ? [{ w: " ", s: 90, e: 91 }] : SAYS, null), one = { ...base, clips: [{ ...base.clips[0], s: 0, e: 6 }], words: { p: plain ? [] : [...SAYS, ...SAYS.map((w) => ({ ...w, s: w.s + 3, e: w.e + 3 }))] } }; if (sceneById(m.id)) return { ...applyScene(one, m.id, { beats: DEMO(m).map((b, i) => ({ ...b, a: "p", i, hold: true })) }), music: { id: null, vol: 0 } }; return dress({ ...base, trans: { id: m.trans[0], d: 0.5, all: true } }, m, { plan: { title: m.name, facts: [] } }); };
 export function Styles({ group, still, value, onPick, busy }) {
   const L = LOOKS(group), docs = useMemo(() => Object.fromEntries(L.map((m) => [m.id, demoDoc(m, still, true)])), [group, still]); // eslint-disable-line react-hooks/exhaustive-deps
   const box = useRef(null); useEffect(() => { const e = box.current?.querySelector(".on"); if (e) box.current.scrollTo({ left: e.offsetLeft - box.current.clientWidth / 2 + e.clientWidth / 2, behavior: "smooth" }); }, [value]);
