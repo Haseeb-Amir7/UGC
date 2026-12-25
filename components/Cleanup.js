@@ -168,7 +168,7 @@ export default function Cleanup() {
             const { aiInpaint, aiReady } = await import("@/lib/cleanup/ai");
             if (!aiReady()) setBusy("Loading the AI model (28 MB, only the first time)");
             out = await aiInpaint(full, big, (p) => setProgress(p));
-            used = "AI (MI-GAN)";
+            used = "AI rebuild";
           } catch (e) { setNote(`AI model unavailable (${e.message}). Used the fast engine instead.`); }
         }
         if (!out) { out = new ImageData(new Uint8ClampedArray(full.data), full.width, full.height); inpaint(out, big, Math.max(4, Math.round(Math.max(full.width, full.height) / 240))); }
@@ -184,7 +184,7 @@ export default function Cleanup() {
         let eng = engine;
         if (eng === "ai") { try { const { getSession, aiReady } = await import("@/lib/cleanup/ai"); if (!aiReady()) setBusy("Loading the AI model (28 MB, only the first time)"); await getSession(setProgress); setBusy("Cleaning every frame with AI"); setProgress(0); } catch (e) { eng = "fast"; setNote(`AI model unavailable (${e.message}). Used the fast engine instead.`); setBusy("Cleaning every frame"); } }
         const r = await cleanVideo({ v, file, mask, aw, ah, onProgress: setProgress, signal: abort.current.signal, engine: eng });
-        setResult({ url: URL.createObjectURL(r.blob), type: "video", ms: Math.round(performance.now() - t0), size: `${r.W}×${r.H}`, seconds: r.seconds, used: eng === "ai" ? "AI (MI-GAN)" : "Fast" });
+        setResult({ url: URL.createObjectURL(r.blob), type: "video", ms: Math.round(performance.now() - t0), size: `${r.W}×${r.H}`, seconds: r.seconds, used: eng === "ai" ? "AI rebuild" : "Fast" });
       }
     } catch (e) { setErr(e.message || "Something went wrong."); }
     setBusy("");
@@ -257,9 +257,9 @@ export default function Cleanup() {
                   </div>
                   <input type="range" min="6" max="70" value={size} onChange={(e) => setSize(+e.target.value)} aria-label="Brush size" />
                 </div>
-                <p className="cu-hint">{boxes.length} suggested area{boxes.length === 1 ? "" : "s"}{finder ? ` · found with ${finder}` : ""}. Pink is what will be rebuilt.</p>
+                <p className="cu-hint">{boxes.length} suggested area{boxes.length === 1 ? "" : "s"}. Pink is what will be rebuilt.</p>
                 <div className="cu-eng">
-                  <button type="button" className={engine === "ai" ? "on" : ""} onClick={() => setEngine("ai")} data-testid="cu-eng-ai"><b>AI rebuild</b><span>MI-GAN model{kind === "video" ? (gpu ? " · uses your GPU" : " · slow without a GPU") : " · best quality"}</span></button>
+                  <button type="button" className={engine === "ai" ? "on" : ""} onClick={() => setEngine("ai")} data-testid="cu-eng-ai"><b>AI rebuild</b><span>Smart fill{kind === "video" ? (gpu ? " · uses your GPU" : " · slow without a GPU") : " · best quality"}</span></button>
                   <button type="button" className={engine === "fast" ? "on" : ""} onClick={() => setEngine("fast")} data-testid="cu-eng-fast"><b>Fast</b><span>Instant · best for small text</span></button>
                 </div>
                 <label className="cu-rights">

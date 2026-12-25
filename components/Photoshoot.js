@@ -15,19 +15,19 @@ const GROUPS = [
   { id: "ugc", label: "UGC", hint: "Phone-shot, natural social content." },
 ];
 const eng_PUTER = [
-  { id: "google/gemini-3-pro-image", label: "Nano Banana Pro" },
-  { id: "google/gemini-3.1-flash-image", label: "Nano Banana 2" },
-  { id: "openai/gpt-image-2", label: "GPT Image 2" },
-  { id: "black-forest-labs/flux-2-pro", label: "FLUX.2 Pro" },
-  { id: "x-ai/grok-imagine-image-2.0", label: "Grok Imagine 2.0" },
+  { id: "google/gemini-3-pro-image", label: "Premium 1" },
+  { id: "google/gemini-3.1-flash-image", label: "Premium 2" },
+  { id: "openai/gpt-image-2", label: "Premium 3" },
+  { id: "black-forest-labs/flux-2-pro", label: "Premium 4" },
+  { id: "x-ai/grok-imagine-image-2.0", label: "Premium 5" },
 ];
 import { BRAINS, BRAIN_LABEL, brainOf } from "@/lib/shared/brains";
 const ENGINES = [
-  { value: "auto", label: "Auto", sub: "Every free engine in turn", cost: 1, tag: "Recommended" },
-  { value: "fast", label: "FLUX klein", sub: "Fast, Cloudflare", cost: 1 },
-  { value: "grok", label: "Grok Imagine", sub: "xAI, via Vercel AI Gateway", cost: 1 },
-  { value: "best", label: "Qwen Edit HQ", sub: "Most faithful, Hugging Face", cost: 3 },
-  { value: "puter", label: "Premium (Puter)", sub: "Nano Banana Pro, GPT Image, FLUX.2 Pro. Your own free Puter account", cost: 0, tag: "Pro models" },
+  { value: "auto", label: "Auto", sub: "Picks the best one for you", cost: 1, tag: "Recommended" },
+  { value: "fast", label: "Fast", sub: "Quick results, good for trying ideas", cost: 1 },
+  { value: "grok", label: "Creative", sub: "Bolder light and scenes", cost: 1 },
+  { value: "best", label: "High quality", sub: "Closest to your real product", cost: 3 },
+  { value: "puter", label: "Premium", sub: "Uses your own free account", cost: 0, tag: "Pro models" },
 ];
 const COUNTS = [4, 8, 12, 16, 24, 48];
 const VARIANTS = [0, 2, 4, 8, 12];
@@ -412,7 +412,7 @@ export default function Photoshoot() {
         } else if (e.code === "quota" || e.code === "not_configured") {
           quotaHit = true;
           setError(e.code === "quota" ? `Free AI image allowance is used up for now. Studio and front shots still render in your browser. (${e.message})` :
-            opts.engine === "puter" ? e.message : "No AI image engine is set up on the server yet. Studio and front shots still work, or switch the engine to Nano Banana.");
+            opts.engine === "puter" ? e.message : "No AI image engine is set up on the server yet. Studio and front shots still work, or switch the engine to Premium.");
         } else setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: [...r.items, { id: crypto.randomUUID(), shot, title: shotTitle(shot, p), error: e.message, aspect: opts.aspect }] })));
       }
     }
@@ -524,11 +524,11 @@ export default function Photoshoot() {
         {analysis.status !== "idle" && (
           <div className="brief" data-testid="profile">
             <div className="msg-head"><Spark /><b>Creative brief</b>{analysis.status === "busy" ? <span className="shimmer">Studying your product…</span> :
-              <span className="muted small">{analysis.source === "keywords" ? "basic (no vision AI available)" : `by ${analysis.source}`}</span>}</div>
+              <span className="muted small">{analysis.source === "keywords" ? "basic" : ""}</span>}</div>
             {analysis.status !== "busy" && copyInfo && (
               copyInfo.error
                 ? <p className="copy-by err" data-testid="copy-by">{BRAIN_LABEL[copyInfo.brain]} could not write copy ({copyInfo.error}). Using the vision brief.</p>
-                : <div className="copy-by" data-testid="copy-by"><span>Ad copy by <b>{BRAIN_LABEL[copyInfo.brain]}</b> <small>{copyInfo.provider}</small></span>
+                : <div className="copy-by" data-testid="copy-by"><span>Ad copy by <b>{BRAIN_LABEL[copyInfo.brain]}</b></span>
                     <div className="copy-heads">{copyInfo.headlines?.map((h) => <button type="button" key={h} className="chip2" title="Copy headline" onClick={() => navigator.clipboard?.writeText(h)}>{h}</button>)}</div></div>
             )}
             {profile && (
@@ -754,7 +754,7 @@ export default function Photoshoot() {
 
             <button type="button" className="chipbtn ghost" onClick={() => { setPop(null); setAdv(true); }} data-testid="open-settings"><span aria-hidden="true">⚙</span><b>More</b></button>
 
-            <span className="c-est" data-testid="plan">{totalOut} images · {opts.engine === "puter" ? "Puter" : <><Bolt s={11} />≈ {estCost} of {u ? u.left : "…"}</>}</span>
+            <span className="c-est" data-testid="plan">{totalOut} images · {opts.engine === "puter" ? "Your own account" : <><Bolt s={11} />≈ {estCost} of {u ? u.left : "…"}</>}</span>
           </div>
           {credits.userOut && opts.engine !== "puter" && <p className="gen-note">Credits used up. AI shots refill in {fmtIn(u.resetAt - Date.now())}; studio shots and ad variants still work.</p>}
         </div>

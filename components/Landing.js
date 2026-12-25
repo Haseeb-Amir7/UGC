@@ -66,7 +66,7 @@ const PLANS = [
     blurb: "Everything you need to shoot and post, with a fair-use limit.",
     feats: [
       ["30 credits every 5 hours", "Refills automatically, no card"],
-      ["All free AI engines", "FLUX, Grok Imagine, Qwen Edit, Gemini, auto-switch when one runs out"],
+      ["All free AI tools", "Switches by itself when one runs out"],
       ["Unlimited studio shots", "Your exact product on 7 sets, no AI, no credits"],
       ["Unlimited ad variants", "Feed, story, crops, colour grades, headlines"],
       ["AI models of any kind", "Woman, man, girl, boy, kid, couple, same face across the shoot"],

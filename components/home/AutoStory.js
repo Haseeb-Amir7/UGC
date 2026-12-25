@@ -31,7 +31,7 @@ export default function AutoStory() {
   return (
     <section className="as" id="auto" ref={box} data-testid="auto-story">
       <div className="as-pin">
-        <div className="as-copy"><ol>{STEPS.map(([h, p], i) => <li key={h} className={i === step ? "on" : i < step ? "past" : ""}><h2>{h}</h2><p>{p}</p></li>)}</ol><a href="/auto" className="ed-go" data-testid="as-go">Edit my video<span aria-hidden="true">→</span></a></div>
+        <div className="as-copy"><ol>{STEPS.map(([h, p], i) => <li key={h} className={i === step ? "on" : i < step ? "past" : ""}><h2>{h}</h2><p>{p}</p></li>)}</ol><a href="/editor" className="ed-go" data-testid="as-go">Edit my video<span aria-hidden="true">→</span></a></div>
         <div className="as-stage" aria-hidden="true"><canvas ref={cv} width="432" height="768" className="as-screen" /><b className={step === 3 ? "on" : ""}>{FIELDS[f][1]}</b></div>
         <canvas ref={wv} width="1600" height="120" className="as-wave" aria-hidden="true" />
       </div>

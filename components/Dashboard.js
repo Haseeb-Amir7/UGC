@@ -91,6 +91,9 @@ export default function Dashboard() {
         <a href="/studio" className="db-act big" data-tilt="6" data-testid="dash-new" style={{ "--img": `url(${PX(17891264)})` }}>
           <span className="db-act-k">Photoshoot</span><b>New shoot</b><p>Upload a product, get models, studio sets, UGC and covers.</p><i>Start →</i>
         </a>
+        <a href="/editor" className="db-act" data-testid="dash-editor" style={{ "--img": `url(${PX(14687019)})` }}>
+          <span className="db-act-k">Create video</span><b>Describe a video</b><p>Get a finished ad, or have your raw video edited.</p><i>Open →</i>
+        </a>
         <a href="/video" className="db-act" style={{ "--img": `url(${PX(7896560)})` }}>
           <span className="db-act-k">Video</span><b>Make a video ad</b><p>Turn photos into a 9:16 ad with captions and voice.</p><i>Open →</i>
         </a>
@@ -167,7 +170,7 @@ export default function Dashboard() {
               <i style={{ "--p": p.pct }} />
             </div>
           ))}
-          <div className="db-eng ok"><span className="db-led" /><b>Puter</b><small>Runs on your own Puter account</small><i style={{ "--p": 1 }} /></div>
+          <div className="db-eng ok"><span className="db-led" /><b>Premium</b><small>Runs on your own free account</small><i style={{ "--p": 1 }} /></div>
         </div>
       </section>
     </main>

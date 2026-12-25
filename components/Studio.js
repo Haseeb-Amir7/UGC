@@ -93,7 +93,7 @@ export default function Studio() {
         setView(a, { file: f, url: URL.createObjectURL(f), ai: true, model });
       } catch (e) {
         setViewMsg(e.code === "quota" ? "Free AI image allowance for today is used up. Upload real photos instead, or try tomorrow." :
-          e.code === "not_configured" ? "AI angles need CLOUDFLARE keys on the server. You can still upload real photos of each side." : `Could not generate ${a}: ${e.message}`);
+          e.code === "not_configured" ? "AI angles are not available right now. You can still upload real photos of each side." : `Could not generate ${a}: ${e.message}`);
         setViewBusy((b) => ({ ...b, [a]: false }));
         break;
       }
@@ -160,7 +160,7 @@ export default function Studio() {
           model: f.model, mode: out.mode, format: frame.format, selected: true }]);
       } catch (e) {
         setFrameMsg((e.code === "quota" ? "Today's free AI image allowance is used up. The images made so far are kept below." :
-          e.code === "not_configured" ? "Image frames need CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN on the server." : e.message));
+          e.code === "not_configured" ? "Image frames are not available right now." : e.message));
         break;
       }
     }
@@ -189,7 +189,7 @@ export default function Studio() {
         if (e.code === "not_configured" || e.code === "quota") {
           const rest = list.filter((p) => !p.ai);
           setFrameMsg(e.code === "quota" ? "Today's free AI image allowance is used up. Product-only shots (Floating hero, Color block, Long shadow) still work: they are made in your browser." :
-            "Hand and model shots need CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN on the server. Product-only shots (Floating hero, Color block, Long shadow) work without them.");
+            "Hand and model shots are not available right now. Product-only shots (Floating hero, Color block, Long shadow) still work.");
           if (!rest.length) break;
           list.splice(0, list.length, ...rest);   // keep going with the browser-made shots
           i--; continue;

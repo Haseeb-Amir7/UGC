@@ -9,6 +9,7 @@ const TABS = [
   { href: "/", label: "Home", icon: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
   { href: "/dashboard", label: "Desk", icon: "M4 4h7v7H4z M13 4h7v4h-7z M13 10h7v10h-7z M4 13h7v7H4z" },
   { href: "/studio", label: "Shoot", icon: "M4 7h3l2-2h6l2 2h3v12H4z M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" },
+  { href: "/editor", label: "Create", icon: "M4 5h16v9H4z M4 18h16 M9 16v4" },
   { href: "/video", label: "Video", icon: "M4 6h12v12H4z M16 10l4-2v8l-4-2z" },
   { href: "/auto", label: "Captions", icon: "M4 12h2 M8 7v10 M12 4v16 M16 8v8 M20 12h-1" },
   { href: "/templates", label: "Edits", icon: "M4 4h7v16H4z M14 4h6v7h-6z M14 14h6v6h-6z" },
@@ -18,6 +19,7 @@ const TABS = [
 const NAV = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/studio", label: "Photoshoot" },
+  { href: "/editor", label: "Create video" },
   { href: "/video", label: "Video ads" },
   { href: "/auto", label: "Captions" },
   { href: "/templates", label: "Templates" },
@@ -44,14 +46,14 @@ function CreditsPanel({ v, now, onClose }) {
           <p className="muted small">{u.left <= 0 ? <>Limit reached. Refills in <b>{fmtIn(u.resetAt - now)}</b> at {fmtAt(u.resetAt)}.</> : u.resetAt ? <>Full refill in {fmtIn(u.resetAt - now)} ({fmtAt(u.resetAt)}). Every {v.windowHours || 5} hours you get {u.limit} credits.</> : <>{u.limit} credits every {v.windowHours || 5} hours. The timer starts with your first AI image.</>}</p>
         </div>
       )}
-      <div className="cp-cost"><span><Bolt s={11} />1</span>FLUX or Grok image<span><Bolt s={11} />2</span>Gemini image<span><Bolt s={11} />3</span>High quality (Qwen, FLUX 9B)<span className="free">0</span>Studio shots and ad variants, always free</div>
+      <div className="cp-cost"><span><Bolt s={11} />1</span>Fast or creative photo<span><Bolt s={11} />2</span>Detailed photo<span><Bolt s={11} />3</span>High quality photo<span className="free">0</span>Studio shots and ad variants, always free</div>
       <div className="cp-label">Free engines behind your credits</div>
       {v.pools.map((p) => (
         <div key={p.id} className={`pool ${p.state}`} data-testid={`pool-${p.id}`}>
           <div className="pool-top"><span className={`sdot ${p.state === "ok" || p.state === "low" ? "on" : ""} ${p.state}`} /><b>{p.label}</b>
             <span className="pool-num">{p.state === "off" ? "Not set up" : p.state === "out" ? "Used up" : `≈ ${p.images} images`}</span></div>
           <div className="bar thin"><div style={{ width: `${p.pct * 100}%` }} /></div>
-          <div className="muted xsmall">{p.state === "out" ? `Refills ${p.refillAt ? `in ${fmtIn(p.refillAt - now)}` : "soon"}` : p.id === "gateway" ? `${p.live ? `$${p.remaining.toFixed(2)} live balance` : "estimated"} · refills every 30 days` : `${p.note} · resets in ${fmtIn(p.resetAt - now)}`}{!p.live && p.state !== "off" && p.id !== "gateway" ? " · estimated" : ""}</div>
+          <div className="muted xsmall">{p.state === "out" ? `Refills ${p.refillAt ? `in ${fmtIn(p.refillAt - now)}` : "soon"}` : p.id === "gateway" ? `refills every 30 days` : `${p.note} · resets in ${fmtIn(p.resetAt - now)}`}{!p.live && p.state !== "off" && p.id !== "gateway" ? " · estimated" : ""}</div>
         </div>
       ))}
       <p className="muted xsmall">Nothing here ever charges money. When an engine runs out it greys out and the next free one takes over.</p>

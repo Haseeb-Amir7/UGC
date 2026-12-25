@@ -6,7 +6,7 @@ export const maxDuration = 60;
 // POST multipart { audio: wav up to 4 MB } -> { words: [{ w, s, e }] }  (Groq Whisper, free tier)
 export async function POST(req) {
   const denied = checkAccess(req); if (denied) return denied;
-  if (!env.GROQ_API_KEY) return Response.json({ error: "Automatic captions need the free GROQ_API_KEY. Paste your script instead.", code: "nokey" }, { status: 503 });
+  if (!env.GROQ_API_KEY) return Response.json({ error: "Automatic captions are not available right now. Paste your script instead.", code: "nokey" }, { status: 503 });
   const form = await req.formData().catch(() => null), f = form?.get("audio"), lang = /^[a-z]{2}$/.test(form?.get("language") || "") ? form.get("language") : null;
   if (!f || typeof f === "string" || !f.size) return Response.json({ error: "audio file required" }, { status: 400 });
   if (f.size > 4_200_000) return Response.json({ error: "That recording is too long. Keep it under 90 seconds." }, { status: 413 });

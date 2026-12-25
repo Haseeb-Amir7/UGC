@@ -30,7 +30,7 @@ export async function POST(req) {
   try {
     const r = await fetch(`${env.CLOUDFLARE_BASE_URL}/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${MODEL}`, {
       method: "POST", headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}` }, body: fd, signal: AbortSignal.timeout(55000) });
-    if (r.status === 429) return Response.json({ error: "Cloudflare free daily allowance used up", code: "quota" }, { status: 429 });
+    if (r.status === 429) return Response.json({ error: "The free daily allowance is used up", code: "quota" }, { status: 429 });
     if (!r.ok) return Response.json({ error: `HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`, code: "error" }, { status: 502 });
     const ct = r.headers.get("content-type") || "";
     let bytes;

@@ -35,3 +35,6 @@ Chrome or Edge (Windows / Mac) give H.264 video + AAC audio. On Linux Chrome, au
 
 `tests/e2e.mjs` drives the real UI in headless Chromium; `tests/mock-providers.mjs` stands in for the
 hosted APIs offline. See `docs/IMPLEMENTATION_STATUS.md` for what is verified.
+
+## Video editor (/editor)
+Raw footage in, finished edit out: silences and fillers cut, captions, zooms, colour, music, transitions, B-roll. Every edit can be changed by typing (`/api/editor`: Groq, OpenRouter or Gemini free tiers, with built-in English and Roman Urdu rules when none answers) or by hand on the timeline. Rendering runs in the browser (WebCodecs). Noise removal: RNNoise, `public/rnnoise` (Apache-2.0, Jitsi build). Logic tests: `node --import ./tests/alias.mjs tests/editor.test.mjs`.
