@@ -1,3 +1,4 @@
+import { CRAFT } from "@/lib/editor/brain";
 import { LANGS, langById } from "@/lib/shared/langs";
 import { checkAccess } from "@/lib/server/env";
 import { completeJson } from "@/lib/server/llm";
@@ -24,7 +25,7 @@ export async function POST(req) {
     return Response.json({ lines: data.lines.map((l) => str(l, 240)), provider });
   }
   const validate = (d) => { if (!FIELDS.includes(d.field) || typeof d.title !== "string" || !d.title.trim() || !Array.isArray(d.points) || !Array.isArray(d.keys)) throw new Error("schema"); };
-  const { data, provider, attempts } = await completeJson([{ role: "system", content: `You are a senior short-form video editor. ${GUARD} Use only facts that are actually said. Never invent names, prices, dates or numbers.` }, { role: "user", content:
+  const { data, provider, attempts } = await completeJson([{ role: "system", content: `You are a senior short-form video editor. ${CRAFT} ${GUARD} Use only facts that are actually said. Never invent names, prices, dates or numbers.` }, { role: "user", content:
     `Plan the on-screen text for this video. Write all text in ${TO[to]}.\nReturn JSON:\n{"field": one of ${JSON.stringify(FIELDS)}, whichever fits what the video is about ("podcast" for interviews, stories and opinions, "vlog" for daily life and travel, "business" for shops and services),\n"kicker": label of 1 to 3 words,\n"title": headline of 3 to 7 words that says what the video is about, no clickbait, no full stop,\n"name": the speaker's or brand's name ONLY if it is said, otherwise "",\n"cta": closing line of 2 to 6 words that fits the video,\n"points": 0 to 4 of the main points in the order they are said, [{"line": the line number where it is said, "text": 2 to 5 words}],\n"keys": the 1 or 2 most important words of about every second line, copied exactly as written in the transcript}\n\nTranscript, one numbered line at a time:\n${numbered}` }], validate, { task: "creative", temperature: 0.4, maxTokens: 2200 });
   if (!data) return Response.json({ error: "The free AI models are busy.", attempts }, { status: 502 });
   return Response.json({ field: data.field, kicker: str(data.kicker, 30), title: str(data.title, 80), name: str(data.name, 40), cta: str(data.cta, 48), points: data.points.map((p) => ({ line: Math.round(+p?.line), text: str(p?.text, 48) })).filter((p) => p.text && p.line >= 0 && p.line < lines.length).slice(0, 4), keys: data.keys.map((k) => str(k, 40)).filter(Boolean).slice(0, 80), provider });

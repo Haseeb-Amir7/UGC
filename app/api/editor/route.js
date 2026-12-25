@@ -1,3 +1,4 @@
+import { CRAFT } from "@/lib/editor/brain";
 import { checkAccess } from "@/lib/server/env";
 import { completeJson } from "@/lib/server/llm";
 import { visionJson } from "@/lib/server/vision";
@@ -81,7 +82,7 @@ Rules for beats: one for most lines, never two on one line. word = the single st
   }
   if (b.mode === "wish") {
     const home = b.kind === "home", styles = (Array.isArray(b.styles) ? b.styles : []).slice(0, 12).map((p) => str(p, 90)), beats = (Array.isArray(b.music) ? b.music : []).slice(0, 14).map((p) => str(p, 20));
-    const { data } = await completeJson([{ role: "system", content: `You plan ${home ? "property videos" : "Instagram reels"}. The user may write English, Urdu, Roman Urdu, Punjabi or Hindi with spelling mistakes; understand the intent. ${GUARD} Return only JSON.` }, { role: "user", content:
+    const { data } = await completeJson([{ role: "system", content: `You plan ${home ? "property videos" : "Instagram reels"}. The user may write English, Urdu, Roman Urdu, Punjabi or Hindi with spelling mistakes; understand the intent. ${CRAFT} ${GUARD} Return only JSON.` }, { role: "user", content:
 `The user wants: "${prompt || "a great edit"}"
 ${lines.length ? `Voice-over:\n${numbered}` : ""}
 Return {"style":one of ${JSON.stringify(styles)} (only the id before the colon),"seconds":number they asked for or null,"music":one of ${JSON.stringify(beats)} that fits the language or mood they want, or null,"named":"name and artist of a real song if they named one, else empty","title":"hook on screen, 2 to 6 words, in their language, or empty if they want no text"${home ? "" : `,"facts":["up to 5 very short facts or phrases for the screen, taken from their text, for example 320 hp, Night drive"]`}${home ? `,"price":"exactly as given or empty","facts":["up to 4 short facts they gave, for example 5 marla, 3 bedrooms"],"place":"area or city or empty","contact":"phone or name to contact, exactly as given, or empty"` : ""},"reply":"one short friendly sentence in their language saying what you made"}
@@ -100,7 +101,7 @@ Return JSON {"about":"what the video shows, one sentence","title":"3 to 6 word o
   }
 
   if (!lines.some(Boolean)) return Response.json({ error: "lines required" }, { status: 400 });
-  const { data, provider, attempts } = await completeJson([{ role: "system", content: `You are a senior short-form video editor. ${GUARD} Use only facts that are said. Never invent names, prices, dates or numbers.` }, { role: "user", content:
+  const { data, provider, attempts } = await completeJson([{ role: "system", content: `You are a senior short-form video editor. ${CRAFT} ${GUARD} Use only facts that are said. Never invent names, prices, dates or numbers.` }, { role: "user", content:
 `Plan the edit of this ${Math.round(+b.seconds || 0)} second recording.${prompt ? ` The user asked for: "${prompt}".` : ""} ${LANG}
 Return JSON:
 {"title": hook of 3 to 7 words that says what the video is about, no full stop,
