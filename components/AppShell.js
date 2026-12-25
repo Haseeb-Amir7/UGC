@@ -1,31 +1,10 @@
 "use client";
 import { usePathname } from "next/navigation";
+import SiteNav, { Dock } from "@/components/SiteNav";
 import Cursor from "@/components/fx/Cursor";
 import Tilt from "@/components/fx/Tilt";
 import { useEffect, useRef, useState } from "react";
 import { installFetchWatcher, refreshCredits, useCredits, view, fmtIn, fmtAt } from "@/lib/engine/credits";
-
-const TABS = [
-  { href: "/", label: "Home", icon: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
-  { href: "/dashboard", label: "Desk", icon: "M4 4h7v7H4z M13 4h7v4h-7z M13 10h7v10h-7z M4 13h7v7H4z" },
-  { href: "/studio", label: "Shoot", icon: "M4 7h3l2-2h6l2 2h3v12H4z M12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" },
-  { href: "/editor", label: "Create", icon: "M4 5h16v9H4z M4 18h16 M9 16v4" },
-  { href: "/video", label: "Video", icon: "M4 6h12v12H4z M16 10l4-2v8l-4-2z" },
-  { href: "/auto", label: "Captions", icon: "M4 12h2 M8 7v10 M12 4v16 M16 8v8 M20 12h-1" },
-  { href: "/templates", label: "Edits", icon: "M4 4h7v16H4z M14 4h6v7h-6z M14 14h6v6h-6z" },
-  { href: "/cleanup", label: "Clean", icon: "M4 20l6-6 M14 4l6 6-8 8-6-6z M17 2v3 M21 6h-3" },
-  { href: "/pricing", label: "Plans", icon: "M4 12l8-8h7v7l-8 8z M15.5 8.5h.01" },
-];
-const NAV = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/studio", label: "Photoshoot" },
-  { href: "/editor", label: "Create video" },
-  { href: "/video", label: "Video ads" },
-  { href: "/auto", label: "Captions" },
-  { href: "/templates", label: "Templates" },
-  { href: "/cleanup", label: "Watermark remover" },
-  { href: "/pricing", label: "Pricing" },
-];
 
 export function Bolt({ s = 14 }) { return <svg viewBox="0 0 24 24" width={s} height={s} aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z" fill="currentColor" /></svg>; }
 
@@ -81,25 +60,20 @@ export default function AppShell({ children }) {
   }, [open]);
   const v = { ...view(s, now), windowHours: s.data?.user?.windowHours };
   const u = v.user;
-  if (path === "/") return <><Cursor /><Tilt />{children}</>;
+  const credits = (
+    <div className="nv-cr" ref={pop}>
+      <button type="button" className={`credits ${v.userOut ? "out" : ""}`} onClick={() => { setOpen((o) => !o); refreshCredits(); }} data-testid="credits" aria-expanded={open} aria-label={`${u ? u.left : 30} credits left`}>
+        <Ring pct={u ? u.left / u.limit : 1} /><b>{u ? u.left : "…"}</b><span className="muted">{u?.left <= 0 && u.resetAt ? `refills in ${fmtIn(u.resetAt - now)}` : "credits"}</span>
+      </button>
+      {open && <CreditsPanel v={v} now={now} onClose={() => setOpen(false)} />}
+    </div>
+  );
+  if (path === "/") return <><SiteNav home /><Cursor /><Tilt />{children}<Dock home /></>;
   return (
     <div className="shell">
-      <header className="topbar2">
-        <div className="tb-left">
-          <a href="/" className="h-logo" aria-label="Editside home"><img src="/editside-mark.svg" alt="" width="30" height="30" className="lm-mark" /><b className="lm-word">Editside</b></a>
-          <nav className="tb-nav" aria-label="App">{NAV.map((n) => <a key={n.href} href={n.href} className={path === n.href ? "active" : ""}>{n.label}</a>)}</nav>
-        </div>
-        <div className="top-right" ref={pop}>
-          <button type="button" className={`credits ${v.userOut ? "out" : ""}`} onClick={() => { setOpen((o) => !o); refreshCredits(); }} data-testid="credits" aria-expanded={open}>
-            <Ring pct={u ? u.left / u.limit : 1} /><Bolt /><b>{u ? u.left : "…"}</b><span className="muted">{u?.left <= 0 && u.resetAt ? `refills in ${fmtIn(u.resetAt - now)}` : "credits"}</span>
-          </button>
-          {open && <CreditsPanel v={v} now={now} onClose={() => setOpen(false)} />}
-        </div>
-      </header>
+      <SiteNav credits={credits} />
       <Cursor /><Tilt /><div className="shell-body" key={path}>{children}</div>
-      <nav className="tabbar" aria-label="App">
-        {TABS.map((t) => <a key={t.href} href={t.href} className={path === t.href ? "active" : ""}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.icon} /></svg><span>{t.label}</span></a>)}
-      </nav>
+      <Dock />
     </div>
   );
 }

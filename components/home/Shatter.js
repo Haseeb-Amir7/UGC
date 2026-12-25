@@ -109,7 +109,6 @@ export default function Shatter() {
       <div className="sh-pin">
         <div className="sh-gl" ref={stage} aria-hidden="true" />
         <div className="sh-copy">
-          <span className="ed-kicker">How it works</span>
           <div className="sh-lines">{LINES.map((l, i) => <h2 key={l} className={`sh-line l${i}`}><span>0{i + 1}</span>{l}</h2>)}</div>
         </div>
       </div>

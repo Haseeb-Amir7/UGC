@@ -13,7 +13,7 @@ const MODEL = process.env.CLOUDFLARE_SCENE_MODEL || "@cf/black-forest-labs/flux-
 export async function POST(req) {
   const denied = checkAccess(req);
   if (denied) return denied;
-  const win = userWindow(req);
+  const win = await userWindow(req);
   const over = limitResponse(win);
   if (over) return over;
   if (!env.CLOUDFLARE_ACCOUNT_ID || !env.CLOUDFLARE_API_TOKEN) return Response.json({ error: "not configured", code: "not_configured" }, { status: 501 });
@@ -56,7 +56,7 @@ export async function POST(req) {
       if (!img) return Response.json({ error: "no image in response", code: "error" }, { status: 502 });
       bytes = img.startsWith("http") ? Buffer.from(await (await fetch(img)).arrayBuffer()) : Buffer.from(img.replace(/^data:image\/\w+;base64,/, ""), "base64");
     }
-    const st = chargeCookie(win, ENGINE_COST.scene);
+    const st = await chargeCookie(win, ENGINE_COST.scene);
     return new Response(bytes, { headers: { "Set-Cookie": st.cookie, ...limitHeaders(st), "Content-Type": "image/png", "X-Scene-Model": `cloudflare:${MODEL}`, "X-Scene-Mode": mode } });
   } catch (e) {
     return Response.json({ error: String(e.message || e), code: "error" }, { status: 502 });

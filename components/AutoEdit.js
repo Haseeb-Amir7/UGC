@@ -7,6 +7,7 @@ import { STYLES, GROUPS, styleById, placed, card } from "@/lib/templates/capstyl
 import { ACCENTS } from "@/lib/templates/list";
 import { loadFonts } from "@/lib/templates/kit";
 import { FORMATS, openFile, clipAudio, mixdown, exportMp4 } from "@/lib/templates/media";
+import BigKey from "@/components/fx/BigKey";
 import { renderTrack } from "@/lib/templates/sound";
 import { mono, retext, spread } from "@/lib/templates/captions";
 import { listen, loudness } from "@/lib/auto/listen";
@@ -99,7 +100,7 @@ export default function AutoEdit() {
     <main className="tp" data-testid="auto-edit" {...drop}>
       <header className="cu-head"><h1>{caption ? "Upload a video. Get it back with moving captions." : "Upload a talking video. Get it back edited."}</h1><p>{caption ? "Your video and your voice stay exactly as they are. Editside hears every word and animates it in the style you pick." : "Editside listens, writes the captions, cuts the silences and designs it for your field. You keep the last word."}</p></header>
       {modes}
-      <button type="button" className="ae-drop" onClick={() => pick.current.click()} disabled={!!stage}><b>{stage ? "Opening your video…" : "Choose a video"}</b><span>MP4, MOV or WebM, up to {MAX / 60} minutes. The video stays on your device; only its sound is sent for captions.</span></button>{input}
+      <button type="button" className="ae-drop" onClick={() => pick.current.click()} disabled={!!stage}><BigKey id="captions" tone="lime" text={caption ? "Add|captions" : "Edit|it"} /><b>{stage ? "Opening your video…" : "Choose a video"}</b><span>MP4, MOV or WebM, up to {MAX / 60} minutes. The video stays on your device; only its sound is sent for captions.</span></button>{input}
       <p className="ae-hear ae-hear0"><label htmlFor="ae-h0">Spoken language</label> {spoken("ae-h0")}</p>
       {err && <p className="cu-err" role="alert">{err}</p>}
       {caption && <><h2 className="ae-h2">Pick a caption style</h2>{groups}<div className="ae-demos ae-caps">{styles.map((l) => <button key={l.id} type="button" className={l.id === styleId ? "on" : ""} onClick={() => { setStyleId(l.id); pick.current.click(); }} data-testid={`ae-demo-${l.id}`}><span className="tp-screen"><LiveTemplate tpl={CARDS[l.id]} ratio={5 / 4} w={300} /></span><b>{l.name}</b><p>{l.desc}</p></button>)}</div></>}

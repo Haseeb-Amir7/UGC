@@ -1,4 +1,4 @@
 import Home from "@/components/Home";
 
-export const metadata = { title: "Editside · AI product photoshoots and UGC ads, free" };
+export const metadata = { title: "Editside · Raw clips in, finished reels out" };
 export default function Page() { return <Home />; }

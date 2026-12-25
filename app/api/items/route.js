@@ -1,0 +1,22 @@
+// The signed-in person's saved work: a small record per shoot or video, its pictures as separate files.
+import { hasDb, ready } from "@/lib/server/db";
+import { currentUser, foreign } from "@/lib/server/auth";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const J = (o, status = 200) => Response.json(o, { status, headers: { "Cache-Control": "no-store" } }), QUOTA = Math.max(1, Number(process.env.USER_STORAGE_MB || 25)) * 1048576, okId = (s) => typeof s === "string" && /^[\w.:-]{1,80}$/.test(s), UUID = /^[0-9a-f-]{36}$/i;
+const guard = (f) => async (req) => { try { if (!hasDb()) return J({ error: "No database", code: "nodb" }, 503); if (req.method !== "GET" && foreign(req)) return J({ error: "Not allowed" }, 403); const u = await currentUser(req); if (!u) return J({ error: "Sign in first." }, 401); return await f(req, u, await ready(), new URL(req.url).searchParams); } catch (e) { console.error("items", e?.message); return J({ error: "Could not reach your saved work." }, 503); } };
+
+export const GET = guard(async (req, u, q, s) => {
+  if (s.get("file")) { if (!UUID.test(s.get("file"))) return J({ error: "Not found" }, 404); const [f] = await q`select mime, body from editside.files where id = ${s.get("file")} and user_id = ${u.id}`; return f ? new Response(f.body, { headers: { "Content-Type": f.mime, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox" } }) : J({ error: "Not found" }, 404); }
+  if (s.get("id")) { const [i] = await q`select id, kind, name, data, updated_at from editside.items where id = ${s.get("id")} and user_id = ${u.id}`; return i ? J({ item: i }) : J({ error: "Not found" }, 404); }
+  const items = await q`select id, kind, name, thumb, updated_at, (data->>'count')::int as count, data->>'aspect' as aspect, data->>'duration' as duration from editside.items where user_id = ${u.id} order by updated_at desc limit 200`, [{ used }] = await q`select coalesce(sum(size), 0)::int as used from editside.files where user_id = ${u.id}`; return J({ items, used, quota: QUOTA });
+});
+// PUT ?file=1&item=ID  picture bytes -> { file }
+// PUT json { id, kind, name, data, thumb, files: [ids that are still used] }
+export const PUT = guard(async (req, u, q, s) => {
+  if (s.get("file")) { const mime = req.headers.get("content-type") || "", item = s.get("item"); if (!/^image\/(webp|jpeg|png)$/.test(mime) || !okId(item)) return J({ error: "Only pictures can be saved online." }, 400); const body = Buffer.from(await req.arrayBuffer()); if (!body.length || body.length > 3e6) return J({ error: "That picture is too big." }, 413); const [{ used }] = await q`select coalesce(sum(size), 0)::int as used from editside.files where user_id = ${u.id}`; if (used + body.length > QUOTA) return J({ error: "Your online space is full. Delete an old shoot to make room.", code: "full" }, 413); const [f] = await q`insert into editside.files (user_id, item_id, mime, size, body) values (${u.id}, ${item}, ${mime}, ${body.length}, ${body}) returning id`; return J({ file: f.id }); }
+  const b = await req.json().catch(() => null); if (!b || !okId(b.id) || !["shoot", "video"].includes(b.kind) || JSON.stringify(b.data || {}).length > 6e5 || (b.thumb && (!/^data:image\/(webp|jpeg);base64,/.test(b.thumb) || b.thumb.length > 9e4))) return J({ error: "That could not be saved." }, 400); const keep = (b.files || []).filter((x) => UUID.test(x));
+  const [{ n }] = await q`select count(*)::int as n from editside.items where user_id = ${u.id} and id <> ${b.id}`; if (n >= 200) return J({ error: "You have 200 saved items. Delete some first.", code: "full" }, 413);
+  await q.begin(async (t) => { await t`insert into editside.items (id, user_id, kind, name, data, thumb) values (${b.id}, ${u.id}, ${b.kind}, ${String(b.name || "").slice(0, 120)}, ${t.json(b.data || {})}, ${b.thumb || null}) on conflict (user_id, id) do update set name = excluded.name, data = excluded.data, thumb = excluded.thumb, updated_at = now()`; await t`delete from editside.files where user_id = ${u.id} and item_id = ${b.id} and not (id = any(${keep}::uuid[]))`; }); return J({ ok: true });
+});
+export const DELETE = guard(async (req, u, q, s) => { const id = s.get("id"); await q.begin(async (t) => { await t`delete from editside.files where user_id = ${u.id} and item_id = ${id}`; await t`delete from editside.items where user_id = ${u.id} and id = ${id}`; }); return J({ ok: true }); });

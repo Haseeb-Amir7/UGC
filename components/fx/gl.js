@@ -3,7 +3,7 @@ export const PAPER = [11 / 255, 11 / 255, 10 / 255];
 
 // Textures are passed through untouched (no linear decode), so photos keep their true colours.
 // Small shared WebGL harness for the landing scenes: renderer, resize, pause off-screen, cleanup.
-export async function mountGL(el, { camera = "persp", fov = 35, alpha = true, dprMax = 1.75 } = {}) {
+export async function mountGL(el, { camera = "persp", fov = 35, alpha = true, dprMax = 1.75, pbr = false } = {}) {
   const THREE = await import("three");
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha, powerPreference: "high-performance" }); }
@@ -14,6 +14,11 @@ export async function mountGL(el, { camera = "persp", fov = 35, alpha = true, dp
   if (alpha) renderer.setClearColor(0x000000, 0);
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
+  if (pbr) { // real materials: soft studio light around the object, highlights that roll off
+    const { RoomEnvironment } = await import("three/examples/jsm/environments/RoomEnvironment.js");
+    const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(new RoomEnvironment(), 0.04); scene.environment = env.texture; scene.environmentIntensity = 0.55; pm.dispose();
+    renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
+  }
   const cam = camera === "ortho" ? new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10) : new THREE.PerspectiveCamera(fov, 1, 0.05, 100);
   if (camera === "ortho") cam.position.z = 1;
   let w = 1, h = 1;

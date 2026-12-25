@@ -9,7 +9,7 @@ export async function GET(req) {
   const engines = engineStatus();
   const configured = Object.fromEntries(engines.map((e) => [e.id, e.configured]));
   const pools = await poolStatus(configured, req.headers.get("x-vercel-oidc-token") || undefined);
-  const w = userWindow(req);
+  const w = await userWindow(req);
   return Response.json({ user: { left: w.left, used: w.used, limit: USER_CREDITS, resetAt: w.resetAt, windowHours: USER_WINDOW_MS / 3600_000 }, pools, engines, cost: ENGINE_COST, now: Date.now() },
     { headers: { "Cache-Control": "no-store" } });
 }

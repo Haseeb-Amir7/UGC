@@ -500,7 +500,6 @@ export default function Photoshoot() {
       <div className="cscroll">
         {empty && (
           <div className="ws-empty">
-            <span className="h-eyebrow">AI photoshoot</span>
             <h1>What are we shooting today?</h1>
             <p>Add your product photo below, pick a model, and hit Generate. Leave the prompt empty and the AI creative director plans the whole shoot.</p>
             <div className="ws-looks">

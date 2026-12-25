@@ -1,0 +1,38 @@
+// What the machine's screen shows: raw clips, and on top of them every edit that is switched on.
+// Drawn on a small canvas; each key changes one real thing, so the effect of a key is always visible.
+import { px } from "./media";
+const V = (id, f) => `https://videos.pexels.com/video-files/${id}/${id}-${f}.mp4`;
+const CLIPS = [V(8738298, "sd_360_640_25fps"), V(5561960, "sd_360_640_25fps"), V(8055973, "sd_360_640_30fps"), V(7539227, "sd_360_640_25fps"), V(15689185, "sd_360_640_24fps")];
+export const KEYS = [["cut", "Cut"], ["angle", "Angles"], ["face", "Face lock"], ["speed", "Speed"], ["colour", "Colour"], ["beat", "Beat"], ["words", "Captions"], ["sound", "Sound"]];
+export const BPM = 100, B = 60 / BPM; // the same tempo as the dhol loop
+const PAT = [2, 1, 1, 2, 0.5, 0.5, 1, 2, 1, 1], SUM = PAT.reduce((a, b) => a + b, 0), WORDS = ["raw", "clips", "in", "finished", "reel", "out"];
+const STILLS = [2410047, 14687026, 2056864, 9775166, 19183478]; // shown while a clip loads, or where a phone does not allow autoplay
+const FOCUS = [[0.55, 0.36], [0.5, 0.4], [0.5, 0.62], [0.45, 0.6], [0.5, 0.45]]; // where the subject is, per clip
+const expo = (k) => 1 - 2 ** (-9 * Math.max(0, k));
+
+export function makeReel(W = 324, H = 576) {
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"), on = Object.fromEntries(KEYS.map(([k]) => [k, false])), vids = [], pics = []; let off = 0, nudge = 0, live = false;
+  const load = () => { if (vids.length) return; CLIPS.forEach((u, i) => { const v = document.createElement("video"); v.crossOrigin = "anonymous"; v.muted = true; v.loop = true; v.playsInline = true; v.preload = i < 2 ? "auto" : "metadata"; v.src = u; v.onerror = () => { v.dead = true; }; vids.push(v); }); STILLS.forEach((id) => { const i = new Image(); i.crossOrigin = "anonymous"; i.src = px(id, 480); pics.push(i); }); };
+  const at = (t) => { const beat = t / B; if (!on.cut) return { i: Math.floor(beat / 16), lt: (beat % 16) * B, d: 16 * B, n: 0 }; let x = beat % SUM, n = Math.floor(beat / SUM) * PAT.length, k = 0; while (x >= PAT[k]) { x -= PAT[k]; k++; } return { i: n + k, lt: x * B, d: PAT[k] * B, n: n + k }; };
+  const cover = (v, z, x, y, dx = 0, dy = 0) => { const w = v.videoWidth || v.naturalWidth, h = v.videoHeight || v.naturalHeight; if (!w) return; const s = Math.max(W / w, H / h) * z, dw = w * s, dh = h * s, px = Math.min(0, Math.max(W - dw, W / 2 - x * dw)), py = Math.min(0, Math.max(H - dh, H * 0.44 - y * dh)); g.drawImage(v, px + dx, py + dy, dw, dh); };
+  function draw(time) {
+    const t = time + off, s = at(t), i = ((s.i % vids.length) + vids.length) % vids.length || 0, v = vids[i], f = FOCUS[i], k = s.lt / s.d, beatK = (t / B) % 1, hit = Math.exp(-beatK * 5.5);
+    vids.forEach((o, j) => { if (live && (j === i)) { if (o.paused) o.play().catch(() => {}); o.playbackRate = on.speed ? (k < 0.3 ? 2.6 : 0.5) : 1; } else if (!o.paused) o.pause(); });
+    g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.fillStyle = "#141412"; g.fillRect(0, 0, W, H);
+    let z = 1.02, x = 0.5, y = 0.5; if (on.angle) { const q = s.n % 4; z = [1.05, 1.7, 1.3, 2.1][q]; x = f[0]; y = f[1]; z *= 1 + 0.07 * k; } if (on.face) { x = f[0]; y = f[1]; z = Math.max(z, 1.35); } else if (!on.angle) { x = 0.5 + 0.1 * Math.sin(t * 0.7); y = 0.5 + 0.06 * Math.sin(t * 1.1); z = 1.14; /* an unsteady hand */ } if (on.beat) z *= 1 + 0.09 * hit;
+    const whip = on.cut && s.lt < 0.17 ? 1 - s.lt / 0.17 : 0, dir = s.n % 2 ? 1 : -1; const src = v?.readyState > 1 ? v : pics[i]; if (src && (src === v || (src.complete && src.naturalWidth))) { if (whip > 0.02) { for (let q = 0; q < 6; q++) { g.globalAlpha = 1 / (q + 1); cover(src, z * (1 + 0.25 * whip), x, y, dir * whip * whip * W * 0.5 + q * dir * whip * 15); } g.globalAlpha = 1; } else cover(src, z, x, y); }
+    if (!on.colour) { g.globalCompositeOperation = "saturation"; g.fillStyle = "rgba(128,128,128,.62)"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over"; g.fillStyle = "rgba(140,138,130,.24)"; g.fillRect(0, 0, W, H); }
+    else { g.globalCompositeOperation = "soft-light"; const q = g.createLinearGradient(0, 0, W, H); q.addColorStop(0, "rgba(255,170,80,.75)"); q.addColorStop(1, "rgba(0,70,110,.8)"); g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "overlay"; g.fillStyle = "rgba(150,140,130,.35)"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over"; const e = g.createRadialGradient(W / 2, H * 0.45, W * 0.3, W / 2, H / 2, H * 0.72); e.addColorStop(0, "rgba(0,0,0,0)"); e.addColorStop(1, "rgba(0,0,0,.5)"); g.fillStyle = e; g.fillRect(0, 0, W, H); }
+    if (on.beat) { g.globalCompositeOperation = "screen"; g.fillStyle = `rgba(255,246,225,${0.34 * hit})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over"; }
+    if (on.face) { const r = W * 0.17, a = W * 0.055, X = W / 2, Y = H * 0.42; g.strokeStyle = "rgba(212,255,58,.95)"; g.lineWidth = 3; g.beginPath(); for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(X + p * r, Y + q * r - q * a); g.lineTo(X + p * r, Y + q * r); g.lineTo(X + p * r - p * a, Y + q * r); } g.stroke(); }
+    if (on.words) { const n = Math.floor(t / (B * 0.98)), w = WORDS[n % WORDS.length], q = (t / (B * 0.98)) % 1, sc = 0.7 + 0.3 * expo(q * 3), big = w === "reel" || w === "finished"; g.save(); g.translate(W / 2, H * 0.78); g.scale(sc, sc); g.font = `750 ${W * 0.15}px 'Lumio Sans', Inter, system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 11; g.strokeStyle = "rgba(0,0,0,.72)"; g.strokeText(w, 0, 0); g.fillStyle = big ? "#d4ff3a" : "#fff"; g.fillText(w, 0, 0); g.restore(); g.textAlign = "left"; }
+    const any = KEYS.some(([q]) => on[q]); g.font = `600 ${W * 0.052}px 'Lumio Sans', Inter, system-ui, sans-serif`; g.textBaseline = "middle"; const tag = any ? "Edited" : "Raw clip", tw = g.measureText(tag).width; g.fillStyle = "rgba(11,11,10,.72)"; g.beginPath(); g.roundRect(W * 0.06, W * 0.06, tw + W * 0.15, W * 0.105, 99); g.fill(); g.fillStyle = any ? "#d4ff3a" : "#ff5a4d"; g.beginPath(); g.arc(W * 0.115, W * 0.1125, W * 0.015, 0, 7); g.fill(); g.fillStyle = "#f4f2ea"; g.fillText(tag, W * 0.15, W * 0.115);
+    nudge *= 0.9; off += nudge; return { s, hit, t, i };
+  }
+  return { c, on, draw, load, setLive(x) { live = x; if (!x) vids.forEach((v) => v.pause()); }, scrub(d) { nudge = Math.max(-0.2, Math.min(0.2, nudge + d * 0.25)); const v = vids.find((o) => !o.paused); if (v && v.duration) try { v.currentTime = (v.currentTime + d * 0.7 + v.duration) % v.duration; } catch { /* still loading */ } }, destroy() { vids.forEach((v) => { v.pause(); v.removeAttribute("src"); v.load(); }); } };
+}
+// the light strip above the keys: clips as blocks, beats as ticks, a playhead that runs
+export function makeStrip(W = 960, H = 90) {
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"), COL = ["#d4ff3a", "#f4f2ea", "#8f8c83", "#d4ff3a", "#c5c2b8"];
+  return { c, draw(t, on) { g.fillStyle = "#0b0b0a"; g.fillRect(0, 0, W, H); const pb = W / 14, t0 = (t / B) % SUM; let x = 14; if (on.cut) PAT.forEach((d, i) => { const w = d * pb; g.fillStyle = COL[i % 5]; g.globalAlpha = t0 >= x / pb - 14 / pb && t0 < (x - 14 + w) / pb ? 1 : 0.42; g.beginPath(); g.roundRect(x + 2, 24, w - 6, 40, 7); g.fill(); x += w; }); else { g.globalAlpha = 0.45; g.fillStyle = "#8f8c83"; g.beginPath(); g.roundRect(16, 24, W - 34, 40, 7); g.fill(); } g.globalAlpha = 1; g.fillStyle = on.beat ? "#d4ff3a" : "#4a4944"; for (let i = 0; i < 14; i++) g.fillRect(14 + i * pb, 76, 3, 7); g.fillStyle = "#fff"; g.fillRect(14 + (on.cut ? t0 : ((t / B) % 16) * 0.86) * pb, 10, 4, 66); } };
+}

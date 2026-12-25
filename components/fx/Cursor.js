@@ -11,7 +11,7 @@ export default function Cursor() {
     ring.setAttribute("aria-hidden", "true"); dot.setAttribute("aria-hidden", "true");
     document.body.append(ring, dot); document.documentElement.classList.add("has-cursor");
     let x = -100, y = -100, rx = -100, ry = -100, raf = 0, mag = null;
-    const HOT = "a, button, [role=button], [role=radio], label, select, summary, input[type=checkbox], input[type=range]";
+    const HOT = "a, button, [role=button], [role=radio], label, select, summary, input[type=checkbox], input[type=range], [data-hot='1']";
     const TEXT = "textarea, input[type=text], input[type=url], input[type=email], input:not([type])";
     const tick = () => {
       rx += (x - rx) * 0.2; ry += (y - ry) * 0.2;

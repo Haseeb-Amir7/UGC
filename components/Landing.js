@@ -66,12 +66,12 @@ const PLANS = [
     blurb: "Everything you need to shoot and post, with a fair-use limit.",
     feats: [
       ["30 credits every 5 hours", "Refills automatically, no card"],
-      ["All free AI tools", "Switches by itself when one runs out"],
+      ["The reel editor", "Beat cuts, angles, captions, no watermark"],
       ["Unlimited studio shots", "Your exact product on 7 sets, no AI, no credits"],
       ["Unlimited ad variants", "Feed, story, crops, colour grades, headlines"],
       ["AI models of any kind", "Woman, man, girl, boy, kid, couple, same face across the shoot"],
       ["Video ads up to 10 s", "1080p MP4 with music and voice, made in your browser"],
-      ["ZIP download, saved projects", "Projects stay in this browser"],
+      ["Free account", "Shoots and video covers saved online, opened on any device"],
     ] },
   { id: "pro", name: "Pro", price: [12, 9], tag: "Coming soon", cta: "Coming soon", featured: true,
     blurb: "For sellers and creators posting every day.",
@@ -82,7 +82,7 @@ const PLANS = [
       ["Model library", "Save your own models and reuse the same face across products"],
       ["Brand kit", "Logo, fonts and colours on every ad"],
       ["Video ads up to 30 s", "Extra voices and caption styles"],
-      ["Cloud projects", "Sync across devices"],
+      ["More online space", "For big catalogues"],
     ] },
   { id: "max", name: "Max", price: [29, 23], tag: "Coming soon", cta: "Coming soon",
     blurb: "For brands, agencies and catalogues at scale.",
@@ -102,7 +102,6 @@ export function Pricing({ onStart }) {
   return (
     <section className="pricing" id="pricing" aria-labelledby="pricing-h" data-testid="pricing">
       <div className="sect-head center">
-        <span className="eyebrow">Pricing</span>
         <h2 id="pricing-h">Free today. Bigger plans when you need them.</h2>
         <div className="bill" role="radiogroup" aria-label="Billing period">
           <button type="button" role="radio" aria-checked={!yearly} className={!yearly ? "on" : ""} onClick={() => setYearly(false)}>Monthly</button>
@@ -113,7 +112,7 @@ export function Pricing({ onStart }) {
         {PLANS.map((p) => {
           const price = p.price[yearly ? 1 : 0];
           return (
-            <article key={p.id} className={`plan ${p.featured ? "featured" : ""} ${p.live ? "live" : ""}`} data-testid={`plan-${p.id}`}>
+            <article key={p.id} data-tilt="6" className={`plan ${p.featured ? "featured" : ""} ${p.live ? "live" : ""}`} data-testid={`plan-${p.id}`}>
               <div className="plan-top"><b>{p.name}</b><span className={`plan-tag ${p.live ? "on" : ""}`}>{p.tag}</span></div>
               <div className="plan-price"><span className="cur">$</span><span className="amt">{price}</span><span className="per">{price ? `/ month${yearly ? ", billed yearly" : ""}` : "forever"}</span></div>
               <p className="plan-blurb">{p.blurb}</p>
