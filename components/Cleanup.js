@@ -1,5 +1,4 @@
 "use client";
-import BigKey from "@/components/fx/BigKey";
 import { useEffect, useRef, useState } from "react";
 import { detectImage, maskFromBoxes, inpaint } from "@/lib/cleanup/core";
 import { fit, loadImage, imageData, loadVideo, analyseVideo, cleanVideo, stampSample, aiDetect, MAX_IMAGE, MAX_SECONDS } from "@/lib/cleanup/media";
@@ -202,14 +201,14 @@ export default function Cleanup() {
   return (
     <main className="cu" data-testid="cleanup">
       <header className="cu-head">
-        <h1>Clean logos, dates and text off your photos and videos.</h1>
+        <h1>Remove text and logos</h1>
         <p>Runs in your browser. Your file is never uploaded. Free.</p>
       </header>
 
       {!kind && (
         <div className="cu-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); openFile(e.dataTransfer.files?.[0]); }}>
           <label className="cu-pick">
-            <input type="file" accept="image/*,video/*" data-testid="cu-file" onChange={(e) => openFile(e.target.files?.[0])} hidden /><BigKey id="clean" tone="bone" text="Clean a|file" />
+            <input type="file" accept="image/*,video/*" data-testid="cu-file" onChange={(e) => openFile(e.target.files?.[0])} hidden /><i className="dz" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V5 M7 9.5L12 4.5l5 5 M5 19.5h14" /></svg></i>
             <b>Drop an image or video</b><span>JPG, PNG, WebP, MP4, MOV, WebM · video up to {MAX_SECONDS}s</span>
           </label>
           <button type="button" className="cu-sample" onClick={trySample} data-testid="cu-sample">Try a sample</button>

@@ -445,11 +445,12 @@ export default function Photoshoot() {
     setProjectId(id); setProjects(await st.listProjects());
   }
   async function loadProject(p) {
+    const ok = Array.isArray(p.profile?.colors) && Array.isArray(p.profile?.materials) && Array.isArray(p.profile?.environments), prof = ok ? p.profile : null;
     setFile({ file: p.product, url: URL.createObjectURL(p.product) }); setExtras((p.extras || []).map((f) => ({ file: f, url: URL.createObjectURL(f) })));
-    setName(p.name); setDescription(p.description || ""); setProfile(p.profile); setDir(direct(p.profile)); setSel(p.sel); setOn(p.on); setCast({ cast: "girl", age: "18-24", ethnicity: "any", ...p.modelOpts }); setBackdrop(p.backdrop); setOpts((o) => ({ ...o, ...p.opts }));
+    setName(p.name); setDescription(p.description || ""); setProfile(prof); setDir(prof ? direct(prof) : null); if (ok) { setSel(p.sel); setOn(p.on); } setCast({ cast: "girl", age: "18-24", ethnicity: "any", ...p.modelOpts }); setBackdrop(p.backdrop); setOpts((o) => ({ ...o, ...p.opts }));
     if (p.castRef) { const eng = await import("@/lib/engine/shoot"); setCastRef({ ...p.castRef, url: URL.createObjectURL(p.castRef.blob), small: await eng.refCopy(p.castRef.blob) }); }
     const rs = p.runs || [{ id: "saved", title: "Saved images", meta: "", items: p.images }];
-    setRuns(rs.map((r) => ({ ...r, items: r.items.map((x) => ({ ...x, url: URL.createObjectURL(x.blob), selected: true })) }))); setProjectId(p.id); setAnalysis({ status: "done", source: p.profile.source });
+    setRuns(rs.map((r) => ({ ...r, items: r.items.map((x) => ({ ...x, url: URL.createObjectURL(x.blob), selected: true })) }))); setProjectId(p.id); setAnalysis({ status: "done", source: prof?.source || "saved" });
   }
   async function removeProject(id) { const st = await import("@/lib/engine/store"); await st.deleteProject(id); setProjects(await st.listProjects()); }
   async function toVideo() {
@@ -500,7 +501,7 @@ export default function Photoshoot() {
       <div className="cscroll">
         {empty && (
           <div className="ws-empty">
-            <h1>What are we shooting today?</h1>
+            <h1>New photoshoot</h1>
             <p>Add your product photo below, pick a model, and hit Generate. Leave the prompt empty and the AI creative director plans the whole shoot.</p>
             <div className="ws-looks">
               {LOOKS.slice(0, 6).map((l) => (
@@ -618,7 +619,7 @@ export default function Photoshoot() {
             </div>
             <textarea data-testid="prompt" rows={2} value={prompt} maxLength={600} onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !busy && file) run(); }}
-              placeholder={file ? "Describe the shot, or leave empty for an AI-planned shoot" : "Add your product photo, then describe your ad"} aria-label="Prompt" />
+              placeholder={file ? "Describe the shot, or leave empty for an AI-planned shoot" : "Describe your ad"} aria-label="Prompt" />
             <button type="button" className="genbtn" data-testid="run" data-state={busy ? "busy" : "idle"} disabled={busy || !file} onClick={run} title="Ctrl + Enter">
               {busy ? `${progress.total ? `${progress.done}/${progress.total}` : "…"}` : <>Generate</>}
             </button>

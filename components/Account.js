@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import PassCard from "@/components/fx/PassCard";
+import NameReel from "@/components/fx/NameReel";
 import { auth, useMe } from "@/lib/engine/account";
 import { useCredits, view } from "@/lib/engine/credits";
 
@@ -10,7 +10,7 @@ export default function Account() {
   const save = async (e) => { e.preventDefault(); setMsg(""); try { await auth("update", { name }); setMsg("Saved"); } catch (x) { setMsg(x.message); } }, out = async () => { await auth("signout").catch(() => {}); location.href = "/"; }, bye = async (e) => { e.preventDefault(); setErr(""); try { await auth("delete", { password: del }); location.href = "/"; } catch (x) { setErr(x.message); } }, n = (k) => c?.items.filter((i) => i.kind === k).length ?? 0;
   return (
     <main className="au acc" data-testid="account">
-      <div className="au-stage"><PassCard name={name} mail={me.user.email} tag="Member" /></div>
+      <div className="au-stage"><NameReel name={name} /></div>
       <div className="au-side"><div className="au-form">
         <h1>Your account</h1><p>{me.user.email}</p>
         <dl className="acc-n"><div><dt>Credits</dt><dd>{v.user?.left ?? 30}</dd></div><div><dt>Shoots</dt><dd>{n("shoot")}</dd></div><div><dt>Videos</dt><dd>{n("video")}</dd></div></dl>

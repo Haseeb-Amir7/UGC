@@ -8,7 +8,7 @@ import { getCutter } from "@/lib/templates/media";
 
 // Live preview. Sound leads, pictures follow. Every recording has two players: while one runs, the
 // other already waits on the first frame of the next clip, so cuts do not stutter.
-export function usePreview({ doc, assets, W, H, trackOf, env, onTick, locked }) {
+export function usePreview({ doc, assets, W, H, trackOf, env, onTick, locked, quiet = false }) {
   const cv = useRef(null), Z = useRef({ t: 0, dirty: true, pool: new Map(), extra: new Map(), mask: null, maskT: -1 }), [play, setPlay] = useState(false), [t, setT] = useState(0), live = useRef({}); live.current = { doc, assets, trackOf, env, onTick, locked };
   const pw = Math.round(W / 2), ph = Math.round(H / 2);
   useEffect(() => { const z = Z.current; z.R?.free(); z.R = makeStage(pw, ph); z.dirty = true; return () => { z.R?.free(); z.R = null; }; }, [pw, ph]);
@@ -36,11 +36,11 @@ export function usePreview({ doc, assets, W, H, trackOf, env, onTick, locked }) 
   const sound = soundKey(doc) + [...assets.values()].map((m) => (m.buf ? 1 : 0) + (m.clean ? 2 : 0)).join("");
   useEffect(() => {
     if (!play || locked) return; const z = Z.current; let on = true, raf = 0, ac = null, node = null, base = 0; z.running = true;
-    (async () => { const { doc, assets } = live.current, key = sound; let buf = z.buf; if (z.bufKey !== key) { buf = await mix(doc, (id) => assets.get(id)).catch(() => null); if (!on) return; z.buf = buf; z.bufKey = key; } ac = new AudioContext(); await ac.resume().catch(() => {}); if (!on) { ac.close(); return; } if (z.t >= total(doc) - 0.08) z.t = 0;
+    (async () => { const { doc, assets } = live.current, key = sound; let buf = quiet ? null : z.buf; if (!quiet && z.bufKey !== key) { buf = await mix(doc, (id) => assets.get(id)).catch(() => null); if (!on) return; z.buf = buf; z.bufKey = key; } ac = quiet ? { get currentTime() { return performance.now() / 1000; }, close: async () => {} } : new AudioContext(); await ac.resume?.().catch(() => {}); if (!on) { ac.close(); return; } if (z.t >= total(doc) - 0.08) z.t = 0;
       const from = (at) => { try { node?.stop(); } catch {} base = ac.currentTime - at; if (!buf || at >= buf.duration) return; node = ac.createBufferSource(); node.buffer = buf; node.connect(ac.destination); node.start(0, at); }; from(z.t); let shown = -1; z.from = from;
       const loop = () => { if (!on) return; const D = total(live.current.doc); let now = ac.currentTime - base; if (now >= D) { now = 0; from(0); } z.t = now; step(true); live.current.onTick?.(now, true); if (Math.abs(now - shown) > 0.12) { shown = now; setT(now); } raf = requestAnimationFrame(loop); }; loop(); })();
     return () => { on = false; z.from = null; z.running = false; cancelAnimationFrame(raf); try { node?.stop(); } catch {} ac?.close().catch(() => {}); for (const p of z.pool.values()) p.els.forEach((e) => e.pause()); for (const e of z.extra.values()) e.pause(); setT(z.t); };
-  }, [play, sound, locked, step]);
+  }, [play, sound, locked, step, quiet]);
   const seek = useCallback((v) => { const z = Z.current, D = total(live.current.doc); z.t = Math.min(Math.max(0, v), Math.max(0, D - 0.02)); z.dirty = true; z.from?.(z.t); setT(z.t); live.current.onTick?.(z.t, false); }, []);
   const refresh = useCallback(() => { Z.current.dirty = true; }, []), now = useCallback(() => Z.current.t, []);
   const buffer = useCallback(async () => { const z = Z.current, { doc, assets } = live.current; if (z.bufKey !== sound) { z.buf = await mix(doc, (id) => assets.get(id)); z.bufKey = sound; } return z.buf; }, [sound]);

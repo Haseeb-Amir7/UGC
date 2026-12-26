@@ -24,8 +24,8 @@ export default function Dashboard() {
     <main className="pj" data-testid="dashboard">
       <header><div><h1>{greet()}{name ? `, ${name}` : ""}.</h1><p>{L === null ? "Loading your work" : L.length ? `${L.length} saved ${L.length === 1 ? "project" : "projects"}.` : "Whatever you make is kept here."}</p></div>
         <div className="pj-cr" data-testid="dash-credits"><b>{u?.left ?? 30}</b><span>credits left<small>{u?.resetAt ? `Full again in ${fmtIn(u.resetAt - Date.now())}` : `${u?.limit ?? 30} free every ${v.windowHours || 5} hours`}</small></span></div></header>
-      <nav className="pj-new" aria-label="Start something">{TOOLS.map((t) => <a key={t.id} href={t.href}><Cap n={t.id} tone={t.tone} s={27} /><b>{t.name}</b></a>)}</nav>
-      {me.user === null && me.accounts && <p className="pj-note"><span>Your work is only in this browser. Make a free account to keep it and open it on your phone too.</span><a href="/signup?next=/dashboard" className="btn-line">Create account</a></p>}
+      <nav className="pj-new" aria-label="Start something">{TOOLS.map((t) => <a key={t.id} href={t.href}><Cap n={t.id} /><span><b>{t.name}</b><small>{t.desc}</small></span></a>)}</nav>
+      {me.user === null && me.accounts && <p className="pj-note"><span>Your work is only in this browser. Make a free account to keep it and open it on your phone too.</span><a href="/signup?next=/dashboard" className="btn-line sm">Create account</a></p>}
       {err && <p className="pj-err" role="alert">{err}</p>}
       {both && <div className="pj-f" role="radiogroup" aria-label="Show">{[["all", "All"], ["shoot", "Shoots"], ["video", "Videos"]].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={f === k} onClick={() => setF(k)}>{l}</button>)}</div>}
       {L === null ? <div className="pj-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="pj-card skel" />)}</div> : !L.length ? <div className="pj-empty"><h2>Nothing here yet.</h2><p>Give the editor a few raw clips. The finished reel lands on this page.</p><a href="/editor" className="btn-key">Make my first reel</a></div> : (

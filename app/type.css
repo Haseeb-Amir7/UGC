@@ -11,6 +11,10 @@
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.35); --shadow-lg: 0 2px 6px rgba(0,0,0,.4), 0 30px 80px rgba(0,0,0,.6);
 }
 :root {
+  /* the only text sizes on this site: 12 14 16 20 28 40 64. Phones get smaller big ones, never smaller small ones. */
+  --s1: 12px; --s2: 14px; --s3: 16px; --s4: 20px; --s5: 28px; --s6: 40px; --s7: 64px;
+  /* the only control heights */
+  --c1: 32px; --c2: 40px; --c3: 48px;
   --t-hero: clamp(42px, 5vw, 72px);
   --t-h2: clamp(32px, 3.4vw, 48px);
   --t-h2s: clamp(28px, 2.6vw, 36px);
@@ -19,44 +23,45 @@
   --t-body: 16px;
   --t-small: 14px;
 }
+@media (max-width: 820px) { :root { --s5: 24px; --s6: 32px; --s7: 44px; } }
 html, body { font-optical-sizing: auto; font-synthesis: none; font-feature-settings: "calt", "kern"; }
 button, input, select, textarea { font-family: inherit; }
 
 /* display and headings */
-.hf-h1 { font-size: var(--t-hero); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
+.hf-h1 { font-size: var(--s7); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
 .hf-h1 em { font-style: normal; font-weight: 600; letter-spacing: inherit; color: var(--ink-3); }
 .hf .l { display: block; line-height: 1.08; }
 .hf .wm { padding-bottom: .14em; margin-bottom: -.14em; vertical-align: top; }
 .rb-copy .ed-kicker { padding: 6px 14px; border-radius: 99px; background: rgba(11,11,10,.88); }
-.rb-copy h2, .cp2-copy h2, .v41 .ed-head h2 { font-size: var(--t-h2); font-weight: 600; line-height: 1.1; letter-spacing: -.03em; }
-.fc2 h2 { font-size: clamp(38px, 4.4vw, 64px); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
+.rb-copy h2, .cp2-copy h2, .v41 .ed-head h2 { font-size: var(--s6); font-weight: 600; line-height: 1.1; letter-spacing: -.03em; }
+.fc2 h2 { font-size: var(--s6); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; }
 .rb-copy h2 i, .cp2-copy h2 i, .fc2 h2 i { font-weight: 600; color: var(--ink-3); }
-.sh-lines { font-size: var(--t-h2); height: 3.6em; }
+.sh-lines { font-size: var(--s6); height: 3.6em; }
 .sh-line { font-weight: 600 !important; line-height: 1.1; letter-spacing: -.03em; }
-.bb-item h3 { font-size: var(--t-h3); line-height: 1.2; letter-spacing: -.02em; }
-.hf-cap { font-size: clamp(18px, 1.6vw, 22px); letter-spacing: -.01em; }
+.bb-item h3 { font-size: var(--s4); line-height: 1.2; letter-spacing: -.02em; }
+.hf-cap { font-size: var(--s4); letter-spacing: -.01em; }
 
 /* app pages share the same three steps */
-.ws-empty h1, .db h1, .dk-hello h1, .cu-head h1, .sect-head h2, .h-head h2 { font-size: var(--t-h2s); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
-.plan-price .amt { font-size: 44px; letter-spacing: -.03em; }
+.ws-empty h1, .db h1, .dk-hello h1, .cu-head h1, .sect-head h2, .h-head h2 { font-size: var(--s6); font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
+.plan-price .amt { font-size: var(--s6); letter-spacing: -.03em; }
 
 /* text */
-.hf-sub, .cp2-copy p, .fc2 > p { font-size: var(--t-lead); line-height: 1.5; letter-spacing: -.01em; }
-.bb-item p { font-size: var(--t-small); line-height: 1.5; }
-.v41 .ed-mast nav a, .v41 .ed-mast-cta { font-size: var(--t-small); font-weight: 500; }
-.ed-go, .hf-ghost { font-size: 15px; font-weight: 600; letter-spacing: 0; }
-.ed-kicker, .hf-kicker, .cu-kicker, .hf-scroll { font-size: var(--t-small); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink-3); }
+.hf-sub, .cp2-copy p, .fc2 > p { font-size: var(--s3); line-height: 1.5; letter-spacing: -.01em; }
+.bb-item p { font-size: var(--s2); line-height: 1.5; }
+.v41 .ed-mast nav a, .v41 .ed-mast-cta { font-size: var(--s2); font-weight: 500; }
+.ed-go, .hf-ghost { font-size: var(--s3); font-weight: 600; letter-spacing: 0; }
+.ed-kicker, .hf-kicker, .cu-kicker, .hf-scroll { font-size: var(--s2); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink-3); }
 .ed-kicker::before { display: none; }
-.sh-line span, .bb-item span, .rb-cap span, .hf-cap span, .fc2-steps span { font-size: 13px; font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-.rb-cap, .fc2-steps { font-size: var(--t-small); font-weight: 500; }
-.lm-word { font-size: 21px; font-weight: 600; letter-spacing: -.03em; }
-.v41 .ed-foot-word { font-size: clamp(64px, 11vw, 160px); font-weight: 600; letter-spacing: -.04em; line-height: 1; }
+.sh-line span, .bb-item span, .rb-cap span, .hf-cap span, .fc2-steps span { font-size: var(--s2); font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.rb-cap, .fc2-steps { font-size: var(--s2); font-weight: 500; }
+.lm-word { font-size: var(--s4); font-weight: 600; letter-spacing: -.03em; }
+.v41 .ed-foot-word { font-size: var(--s6); font-weight: 600; letter-spacing: -.03em; line-height: 1; }
 
 @media (max-width: 900px) {
-  .hf-h1 { font-size: clamp(40px, 12vw, 52px); }
-  .rb-copy h2, .cp2-copy h2 { font-size: 32px; }
-  .sh-lines { font-size: 28px; }
-  .fc2 h2 { font-size: 40px; }
+  .hf-h1 { font-size: var(--s6); }
+  .rb-copy h2, .cp2-copy h2 { font-size: var(--s5); }
+  .sh-lines { font-size: var(--s5); }
+  .fc2 h2 { font-size: var(--s6); }
 }
 
 /* dark specifics */

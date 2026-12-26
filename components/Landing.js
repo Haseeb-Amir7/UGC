@@ -102,7 +102,7 @@ export function Pricing({ onStart }) {
   return (
     <section className="pricing" id="pricing" aria-labelledby="pricing-h" data-testid="pricing">
       <div className="sect-head center">
-        <h2 id="pricing-h">Free today. Bigger plans when you need them.</h2>
+        <h2 id="pricing-h">Plans</h2>
         <div className="bill" role="radiogroup" aria-label="Billing period">
           <button type="button" role="radio" aria-checked={!yearly} className={!yearly ? "on" : ""} onClick={() => setYearly(false)}>Monthly</button>
           <button type="button" role="radio" aria-checked={yearly} className={yearly ? "on" : ""} onClick={() => setYearly(true)}>Yearly <span>save 25%</span></button>
@@ -112,7 +112,7 @@ export function Pricing({ onStart }) {
         {PLANS.map((p) => {
           const price = p.price[yearly ? 1 : 0];
           return (
-            <article key={p.id} data-tilt="6" className={`plan ${p.featured ? "featured" : ""} ${p.live ? "live" : ""}`} data-testid={`plan-${p.id}`}>
+            <article key={p.id} className={`plan ${p.featured ? "featured" : ""} ${p.live ? "live" : ""}`} data-testid={`plan-${p.id}`}>
               <div className="plan-top"><b>{p.name}</b><span className={`plan-tag ${p.live ? "on" : ""}`}>{p.tag}</span></div>
               <div className="plan-price"><span className="cur">$</span><span className="amt">{price}</span><span className="per">{price ? `/ month${yearly ? ", billed yearly" : ""}` : "forever"}</span></div>
               <p className="plan-blurb">{p.blurb}</p>

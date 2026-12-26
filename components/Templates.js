@@ -29,7 +29,7 @@ export default function Templates() {
   const shown = TEMPLATES.filter((t) => cat === "all" || t.cat === cat);
   return (
     <main className="tp" data-testid="templates" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}>
-      <header className="cu-head"><h1>Pick an edit. Drop in your footage.</h1><p>Every preview below is the real template, playing live. Add your photos or clips and all of them switch to yours.</p></header>
+      <header className="cu-head"><h1>Video templates</h1><p>Every preview below is the real template, playing live. Add your photos or clips and all of them switch to yours.</p></header>
       <div className="tp-bar">
         <div className="tp-cats" role="tablist" aria-label="Template type">{CATS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={cat === k} className={cat === k ? "on" : ""} onClick={() => setCat(k)}>{l}</button>)}</div>
         <div className="tp-mine">

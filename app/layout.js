@@ -5,6 +5,7 @@ import "./editorial.css";
 import "./type.css";
 import "./templates.css";
 import "./machine.css";
+import "./home.css";
 import AppShell from "@/components/AppShell";
 
 export const metadata = {
