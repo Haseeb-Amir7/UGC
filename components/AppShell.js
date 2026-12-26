@@ -1,9 +1,9 @@
 "use client";
 import { usePathname } from "next/navigation";
 import SiteNav, { Dock } from "@/components/SiteNav";
-import Cursor from "@/components/fx/Cursor";
 import Tilt from "@/components/fx/Tilt";
 import { useEffect, useRef, useState } from "react";
+import { smooth } from "@/lib/ui/clock";
 import { installFetchWatcher, refreshCredits, useCredits, view, fmtIn, fmtAt } from "@/lib/engine/credits";
 
 export function Bolt({ s = 14 }) { return <svg viewBox="0 0 24 24" width={s} height={s} aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z" fill="currentColor" /></svg>; }
@@ -53,6 +53,9 @@ export default function AppShell({ children }) {
     const b = setInterval(refreshCredits, 120000);
     return () => { clearInterval(a); clearInterval(b); };
   }, []);
+  useEffect(() => { // smooth scroll on every page you read; the editor and studio keep the native wheel for their own panels
+    if (path === "/" || path === "/editor" || path === "/studio") return; let off = null, on = true; smooth(document.querySelector(".shell-body")).then((f) => { if (on) off = f; else f(); }); return () => { on = false; off?.(); };
+  }, [path]);
   useEffect(() => {
     if (!open) return;
     const f = (e) => { if (pop.current && !pop.current.contains(e.target)) setOpen(false); };
@@ -68,11 +71,11 @@ export default function AppShell({ children }) {
       {open && <CreditsPanel v={v} now={now} onClose={() => setOpen(false)} />}
     </div>
   );
-  if (path === "/") return <><SiteNav home /><Cursor /><Tilt />{children}<Dock home /></>;
+  if (path === "/") return <><SiteNav home /><Tilt />{children}<Dock home /></>;
   return (
     <div className="shell">
       <SiteNav credits={credits} />
-      <Cursor /><Tilt /><div className="shell-body" key={path}>{children}</div>
+      <Tilt /><div className="shell-body" key={path}>{children}</div>
       <Dock />
     </div>
   );

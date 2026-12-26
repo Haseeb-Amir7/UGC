@@ -20,7 +20,12 @@ export const viewport = { themeColor: "#0b0b0a", width: "device-width", initialS
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <head><link rel="preload" href="/fonts/Lumio-Inter.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /></head>
+      <head>
+        <link rel="preload" href="/fonts/Lumio-Inter-Base.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/HostGrotesk.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        {/* the next page is fetched when a link is about to be pressed, so it opens at once */}
+        <script type="speculationrules" dangerouslySetInnerHTML={{ __html: JSON.stringify({ prefetch: [{ where: { and: [{ href_matches: "/*" }, { not: { href_matches: "/api/*" } }] }, eagerness: "moderate" }] }) }} />
+      </head>
       <body>
         <AppShell>{children}</AppShell>
       </body>

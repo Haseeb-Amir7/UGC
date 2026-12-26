@@ -1,10 +1,11 @@
 "use client";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePreview } from "@/components/editor/usePreview";
 import { makeStage, drawFrame } from "@/lib/editor/draw";
 import { segs, total, split, removeClip, moveClip, clipOf, wordsOf } from "@/lib/editor/doc";
 import { rules, run } from "@/lib/editor/ops";
-import { raw, edit, footage, still, B } from "./reel";
+import { raw, edit, still, B } from "./reel";
+import { stills, clip, SHOTS } from "./footage";
 
 // A small version of the editor on the home page. Same engine, same commands, real footage.
 const I = { play: "M8 5v14l11-7z", pause: "M7 5h3.5v14H7z M13.5 5H17v14h-3.5z", undo: "M9 7L4 12l5 5 M4 12h10a6 6 0 0 1 0 12", split: "M12 3v18 M8 8l-4 4 4 4 M16 8l4 4-4 4", bin: "M5 7h14 M10 7V4h4v3 M7 7l1 13h8l1-13", plus: "M12 5v14 M5 12h14", up: "M12 19V5 M6 11l6-6 6 6", on: "M4 9v6h4l5 4V5L8 9z M16.5 8.5a5 5 0 0 1 0 7 M19 6a8.5 8.5 0 0 1 0 12", off: "M4 9v6h4l5 4V5L8 9z M17 9.5l5 5 M22 9.5l-5 5", redo: "M4 12a8 8 0 1 0 2.5-5.8 M4 4v4.5h4.5" };
@@ -16,7 +17,7 @@ const ASK = "Cut this to the beat, big captions";
 const clock = (t) => `0:${String(Math.floor(t)).padStart(2, "0")}.${Math.floor((t % 1) * 10)}`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const MiniEditor = forwardRef(function MiniEditor({ fillRef, active }, ref) {
+export default function MiniEditor({ active }) {
   const [M, setM] = useState(null), [doc, setDoc] = useState(raw), [past, setPast] = useState([]), [sel, setSel] = useState(null), [log, setLog] = useState([]), [say, setSay] = useState(""), [quiet, setQuiet] = useState(true), [busy, setBusy] = useState(false), [thumbs, setThumbs] = useState({}), [looks, setLooks] = useState({});
   const box = useRef(null), track = useRef(null), head = useRef(null), clk = useRef(null), ptr = useRef(null), file = useRef(null), amb = useRef(null), live = useRef({}), auto = useRef("idle"), empty = useMemo(() => new Map(), []);
   const D = total(doc), S = segs(doc); live.current = { doc, D, M };
@@ -26,10 +27,12 @@ const MiniEditor = forwardRef(function MiniEditor({ fillRef, active }, ref) {
   const undo = () => setPast((p) => { if (p.length) setDoc(p.at(-1)); return p.slice(0, -1); });
   const take = (m) => setThumbs((t) => ({ ...t, [m.id]: m.still.toDataURL("image/jpeg", 0.8) }));
 
-  useEffect(() => { let on = true; footage().then((m) => { if (!on || !m.size) return; setM(m); m.forEach(take); }); return () => { on = false; }; }, []);
+  useEffect(() => { // pictures first, then each clip starts to move as soon as it is here
+    let on = true; stills().then(async (m) => { if (!on || !m.size) return; setM((o) => new Map([...m, ...(o || [])])); m.forEach(take); await new Promise((r) => (document.readyState === "complete" ? r() : addEventListener("load", r, { once: true }))); for (const s of [1, 0, 2, 3, 5, 4]) { const v = await clip(SHOTS[s].id); if (!on) return; if (v) setM((o) => new Map(o).set(v.id, v)); } }); return () => { on = false; }; }, []);
   useEffect(() => { // what each look does to this footage, made with the real grader
     const m = M?.get("steps") || M?.values().next().value; if (!m) return; const R = makeStage(90, 120), c = document.createElement("canvas"); c.width = 90; c.height = 120; const g = c.getContext("2d"), o = {}, d = raw(), one = { ...d, clips: [clipOf({ id: m.id, kind: "photo" })] }; for (const [id] of LOOK) { try { drawFrame(R, g, { ...one, look: { ...d.look, id } }, 0.1, { get: () => ({ el: m.still, w: m.still.width, h: m.still.height, id: m.id }) }); o[id] = c.toDataURL("image/jpeg", 0.8); } catch { /* the label is enough */ } } R.free(); setLooks(o);
-  }, [M]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!M]);
 
   const command = useCallback((text) => { // the same words the real editor understands
     if (/start over|reset|shuru se/i.test(text)) { set({ ...raw(), clips: live.current.doc.clips.some((c) => !raw().clips.some((r) => r.a === c.a)) ? live.current.doc.clips : raw().clips }); return ["Back to the raw clips"]; }
@@ -56,7 +59,7 @@ const MiniEditor = forwardRef(function MiniEditor({ fillRef, active }, ref) {
   }, [active, M]);
   useEffect(() => { if (!active) pv.setPlay(false); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [active]);
 
-  useEffect(() => { if (!M) return; const id = setInterval(() => { const c = pv.ref.current, a = amb.current; if (c && a && !document.hidden) a.getContext("2d").drawImage(c, 0, 0, 18, 32); }, 90); return () => clearInterval(id); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [M]); // the room around the screen takes its light
+  useEffect(() => { if (!M || !active) return; const id = setInterval(() => { const c = pv.ref.current, a = amb.current; if (c && a && !document.hidden) a.getContext("2d").drawImage(c, 0, 0, 18, 32); }, 140); return () => clearInterval(id); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [M, active]); // the room around the screen takes its light
 
   // timeline: drag anywhere to scrub, drag a clip to move it
   const atX = (x) => { const r = track.current.getBoundingClientRect(); return Math.min(1, Math.max(0, (x - r.left) / r.width)) * live.current.D; };
@@ -65,7 +68,6 @@ const MiniEditor = forwardRef(function MiniEditor({ fillRef, active }, ref) {
   const cutHere = () => set((d) => split(d, pv.now())), del = () => { const id = S.some((s) => s.c.id === sel) ? sel : S.find((s) => pv.now() < s.t + s.d)?.c.id; set((d) => removeClip(d, id)); setSel(null); };
   async function add(list) { const files = [...list].slice(0, 6); stop(); const { openFile } = await import("@/lib/templates/media"); for (const f of files) { try { const m = await openFile(f), a = { ...m, id: `u${Date.now()}${Math.random().toString(36).slice(2, 5)}` }; a.still = await still(m.el, m.w, m.h); const c = { ...clipOf(a), e: a.kind === "video" ? Math.min(a.dur, 6) : 2 }; setM((o) => new Map(o).set(a.id, a)); take(a); set((d) => ({ ...d, clips: [c, ...d.clips] })); pv.seek(0); setLog((l) => [...l.slice(-3), { q: null, did: ["Your clip is in. It stays on this device"] }]); } catch (e) { setLog((l) => [...l.slice(-3), { q: null, did: [e.message] }]); } } }
   const keys = (e) => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); pv.setPlay((p) => !p); } else if (k === "s") cutHere(); else if (k === "delete" || k === "backspace") del(); else if (k === "z" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); } };
-  useImperativeHandle(ref, () => ({ box: box.current, track: track.current, clips: () => segs(raw()).map((s) => ({ shot: s.c.a, t: s.t, d: s.d })), D: total(raw()) }), []);
 
   const words = wordsOf(doc), beats = Math.floor(D / B);
   return (
@@ -85,7 +87,7 @@ const MiniEditor = forwardRef(function MiniEditor({ fillRef, active }, ref) {
       <div className="w1-bar"><button type="button" onClick={undo} disabled={!past.length} aria-label="Undo"><Ic n="undo" /></button><button type="button" onClick={cutHere} aria-label="Split at the playhead" data-testid="mini-split"><Ic n="split" /></button><button type="button" onClick={del} aria-label="Delete clip" data-testid="mini-del"><Ic n="bin" /></button><button type="button" className="w1-play" onClick={() => pv.setPlay((p) => !p)} aria-label={pv.play ? "Pause" : "Play"} data-testid="mini-play"><Ic n={pv.play ? "pause" : "play"} fill /></button><span className="w1-t"><b ref={clk}>0:00.0</b> / {clock(D)}</span><button type="button" onClick={() => setQuiet((q) => !q)} aria-pressed={!quiet} aria-label={quiet ? "Turn sound on" : "Turn sound off"} data-testid="mini-sound"><Ic n={quiet ? "off" : "on"} /></button></div>
       <div className="w1-tl" onPointerDown={scrub} data-testid="mini-timeline"><div className="w1-in" ref={track}>
         <div className="w1-rule" aria-hidden="true">{Array.from({ length: Math.ceil(D) }, (_, i) => <i key={i} style={{ left: `${(i / D) * 100}%` }}>{i % 2 ? "" : `${i}s`}</i>)}</div>
-        <div className="w1-v" ref={fillRef}>{S.map((s) => <button type="button" key={s.c.id} className={sel === s.c.id ? "on" : ""} style={{ left: `${(s.t / D) * 100}%`, width: `${(s.d / D) * 100}%`, backgroundImage: thumbs[s.c.a] ? `url(${thumbs[s.c.a]})` : undefined }} onPointerDown={(e) => grab(e, s.c.id)} aria-label={`Clip, ${s.d.toFixed(1)} seconds`} />)}</div>
+        <div className="w1-v">{S.map((s) => <button type="button" key={s.c.id} className={sel === s.c.id ? "on" : ""} style={{ left: `${(s.t / D) * 100}%`, width: `${(s.d / D) * 100}%`, backgroundImage: thumbs[s.c.a] ? `url(${thumbs[s.c.a]})` : undefined }} onPointerDown={(e) => grab(e, s.c.id)} aria-label={`Clip, ${s.d.toFixed(1)} seconds`} />)}</div>
         <div className="w1-w" aria-hidden="true">{doc.caps.on && words.map((w) => <i key={w.a + w.src} style={{ left: `${(w.s / D) * 100}%`, width: `${((w.e - w.s) / D) * 100}%` }}>{w.w}</i>)}</div>
         <div className={`w1-m ${doc.music.id ? "on" : ""}`} aria-hidden="true">{Array.from({ length: Math.min(beats * 4, 240) }, (_, i) => <i key={i} style={{ height: `${i % 4 === 0 ? 92 : i % 4 === 2 ? 54 : 22 + ((i * 7) % 5) * 6}%` }} />)}</div>
         <div className="w1-head" ref={head}><i /></div>
@@ -93,5 +95,4 @@ const MiniEditor = forwardRef(function MiniEditor({ fillRef, active }, ref) {
       <svg className="w1-ptr" ref={ptr} viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 3l14 8.2-6.2 1.6L9.6 19z" fill="#fff" stroke="#0b0b0a" strokeWidth="1.4" strokeLinejoin="round" /></svg>
     </div>
   );
-});
-export default MiniEditor;
+}

@@ -7,7 +7,9 @@ import Layers from "@/components/home/Layers";
 import Sphere from "@/components/home/Sphere";
 import TemplateWall from "@/components/home/TemplateWall";
 import Erase from "@/components/home/Erase";
-import { splitChars, splitWords } from "@/components/fx/split";
+import End from "@/components/home/End";
+import World from "@/components/home/World";
+import { smooth } from "@/lib/ui/clock";
 
 
 const CASTS = [["girl", "Girl"], ["woman", "Woman"], ["man", "Man"], ["boy", "Boy"], ["hands", "Hands only"], ["none", "No model"]];
@@ -55,7 +57,7 @@ function Composer() {
           <label className="hc-sel"><span>Model</span><select value={cast} onChange={(e) => setCast(e.target.value)}>{CASTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <div className="hc-seg" role="radiogroup" aria-label="Format">{RATIOS.map((r) => <button key={r} type="button" role="radio" aria-checked={ratio === r} className={ratio === r ? "on" : ""} onClick={() => setRatio(r)}>{r}</button>)}</div>
         </div>
-        <button type="button" className="ed-go magnetic" onClick={go} disabled={going} data-testid="home-go">{going ? "Opening studio…" : "Generate free"}<span aria-hidden="true">→</span></button>
+        <button type="button" className="ed-go" onClick={go} disabled={going} data-testid="home-go">{going ? "Opening studio…" : "Generate free"}<span aria-hidden="true">→</span></button>
       </div>
       {err && <p className="hc-err" role="alert">{err}</p>}
     </div>
@@ -64,51 +66,20 @@ function Composer() {
 
 export default function Home() {
   const root = useRef(null);
-  useEffect(() => {
-    let lenis, ctx, raf;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    (async () => {
-      const [{ default: Lenis }, { gsap }, { ScrollTrigger }] = await Promise.all([import("lenis"), import("gsap"), import("gsap/ScrollTrigger")]);
-      gsap.registerPlugin(ScrollTrigger);
-      gsap.ticker.lagSmoothing(0); // on a slow device, animations finish on time instead of crawling
-      if (!reduce) {
-        lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 0.9, touchMultiplier: 1.2 });
-        window.__lenis = lenis;
-        lenis.on("scroll", ScrollTrigger.update);
-        const loop = (t) => { lenis.raf(t); raf = requestAnimationFrame(loop); };
-        raf = requestAnimationFrame(loop);
-        document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => { const id = a.getAttribute("href"); if (id.length > 1 && document.querySelector(id)) { e.preventDefault(); lenis.scrollTo(id, { offset: -70 }); } }));
-      }
-      ctx = gsap.context(() => {
-        if (reduce) return;
-        gsap.fromTo(".s1-copy > *", { y: 34, opacity: 0 }, { y: 0, opacity: 1, duration: 1.1, stagger: 0.09, ease: "expo.out", delay: 0.15, clearProps: "transform,opacity" });
-        // headings: letters rise out of depth as you scroll, paragraphs brighten word by word
-        gsap.utils.toArray(".ed-head h2, [data-split]").forEach((h) => {
-          const chars = splitChars(h);
-          gsap.fromTo(chars, { opacity: 0, yPercent: 60, rotateX: -80 }, { opacity: 1, yPercent: 0, rotateX: 0, ease: "power2.out", stagger: 0.02, scrollTrigger: { trigger: h, start: "top 92%", end: "top 55%", scrub: 0.6 } });
-        });
-        gsap.utils.toArray(".ed-head p").forEach((p) => {
-          const ws = splitWords(p);
-          gsap.fromTo(ws, { opacity: 0.12 }, { opacity: 1, stagger: 0.08, ease: "none", scrollTrigger: { trigger: p, start: "top 90%", end: "top 60%", scrub: true } });
-        });
-        gsap.utils.toArray(".ed-kicker").forEach((k) => gsap.from(k, { y: 12, opacity: 0, duration: 1.2, ease: "power3.out", scrollTrigger: { trigger: k, start: "top 92%" } }));
-      }, root);
-    })();
-    return () => { cancelAnimationFrame(raf); lenis?.destroy(); window.__lenis = null; ctx?.revert(); };
-  }, []);
+  useEffect(() => { let off = null, on = true; smooth().then((f) => { if (on) off = f; else f(); }); return () => { on = false; off?.(); }; }, []);
 
   const drop = async (list) => { const files = [...(list || [])].filter((f) => /^(video|image)\//.test(f.type)).slice(0, 12); if (!files.length) return; const st = await import("@/lib/engine/store"); await st.setHandoff({ files }, "editor").catch(() => {}); location.href = "/editor"; };
   return (
     <div className="home ed v41" ref={root}>
       <Stage />
-      <Words />
-      <Layers />
-      <Sphere><Composer /></Sphere>
-      <TemplateWall />
-      <Erase />
-      <section className="end1 hw">
-        <label onDragOver={(e) => { e.preventDefault(); e.currentTarget.dataset.over = "1"; }} onDragLeave={(e) => { e.currentTarget.dataset.over = ""; }} onDrop={(e) => { e.preventDefault(); drop(e.dataTransfer.files); }} data-testid="end-drop"><input type="file" multiple accept="video/*,image/*" onChange={(e) => drop(e.target.files)} /><h2>Drop your clips here</h2><span className="btn-key">Choose files</span></label>
-      </section>
+      <World>
+        <Words />
+        <Layers />
+        <Sphere><Composer /></Sphere>
+        <TemplateWall />
+        <Erase />
+        <End onFiles={drop} />
+      </World>
       <footer className="ed-foot">
         <div className="ed-foot-row">
           <Logo />

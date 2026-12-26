@@ -4,6 +4,8 @@
    Inter captions, ink + one lime light. Real photography carries it.
    ===================================================================== */
 @font-face { font-family: "Lumio Sans"; src: url("/fonts/Lumio-Inter.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+/* the everyday letters on their own: half the size, so the first screen reads sooner */
+@font-face { font-family: "Lumio Sans"; src: url("/fonts/Lumio-Inter-Base.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; unicode-range: U+0020-007E, U+00A0, U+00A9, U+00B7, U+00D7, U+2013, U+2018, U+2019, U+201C, U+201D, U+2022, U+2026, U+2190-2193, U+2212, U+2715; }
 :root {
   --ed-serif: "Lumio Sans", ui-sans-serif, system-ui, sans-serif;
   --font: "Lumio Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
