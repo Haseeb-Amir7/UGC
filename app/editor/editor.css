@@ -93,3 +93,37 @@
 .ez-cap:focus-within { outline: 2px solid var(--lime, #d4ff3a); outline-offset: 2px; } .ez-cap select:focus { outline: 0; }
 .cr-more { justify-self: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 99px; background: none; color: var(--ink-2); font: inherit; font-size: var(--s2); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; } .cr-more:hover { color: var(--ink); }
 .ve-done { flex-wrap: wrap; }
+
+/* ---------- v61 editor polish: more premium, less generic (scoped to .ve / .ez) ---------- */
+.ve-ai, .ez-chat { padding: 20px 16px 16px; }
+.ez-chat .ve-log { gap: 14px; }
+.ve-log { scrollbar-color: #45443e transparent; }
+
+/* your own message: cleaner, hairline, tuned radius */
+.ve-log .me { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); border-radius: 16px 16px 5px 16px; padding: 9px 14px; font-weight: 500; }
+
+/* what was done: lime tick in a soft disc instead of a bare check */
+.ve-log ul { gap: 8px; margin-top: 10px; }
+.ve-log li { padding-left: 27px; color: var(--ink-2); }
+.ve-log li::before { content: ""; left: 0; top: .1em; width: 17px; height: 17px; border: 0; border-radius: 50%; background: rgba(212,255,58,.15); transform: none; }
+.ve-log li::after { content: ""; position: absolute; left: 5px; top: .42em; width: 4px; height: 8px; border: solid var(--lime); border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.ve-log small button { color: var(--ink-3); text-underline-offset: 3px; transition: color .15s; }
+.ve-log small button:hover { color: var(--ink); }
+
+/* idea and quick chips: tactile, consistent height, soft press */
+.ve-ideas button, .ve-chips button { height: 34px; padding: 0 15px; background: var(--surface-2); border-color: var(--line); color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; transition: background .15s, color .15s, border-color .15s, transform .08s; }
+.ve-ideas button:hover:not(:disabled), .ve-chips button:hover:not(:disabled) { background: var(--surface-3); border-color: var(--line-2); color: var(--ink); }
+.ve-ideas button:active:not(:disabled), .ve-chips button:active:not(:disabled) { transform: scale(.97); }
+
+/* option pills under the player: one height, clearer edge */
+.ez-opts .ez-cap, .ez-opts .ez-raw { height: 38px; border-color: var(--line-2); transition: border-color .15s, background .15s; }
+.ez-opts .ez-raw:hover:not(:disabled) { background: var(--surface-2); }
+
+/* primary action: weight, gentle lime glow, lift on hover */
+.ez .ve-top .go { min-height: 44px; padding: 0 22px; font-weight: 600; letter-spacing: -.01em; box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 22px rgba(212,255,58,.14); transition: transform .12s, background .15s, box-shadow .15s; }
+.ez .ve-top .go:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(0,0,0,.4), 0 12px 30px rgba(212,255,58,.22); }
+
+/* composer: soft lime focus, livelier send */
+.cz:focus-within { box-shadow: 0 0 0 1.5px rgba(212,255,58,.5); }
+.cz-go { transition: transform .12s, background .15s; }
+.cz-go:hover:not(:disabled) { background: var(--accent-deep); transform: scale(1.05); }

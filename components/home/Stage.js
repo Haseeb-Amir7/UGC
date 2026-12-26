@@ -25,7 +25,7 @@ export default function Stage({ onFiles }) {
       <div className="s1-pin" ref={pin} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { if (e.defaultPrevented || e.target.closest(".w1")) return; e.preventDefault(); onFiles(e.dataTransfer.files); }}>
         <Screen prog={prog} slots={slots} seen={seen} pad={pad} />
         <div className="s1-shade" ref={shade} aria-hidden="true" /><div className="s1-pad" ref={pad} />
-        <div className="s1-copy" ref={copy}><h1>Your clips, edited for&nbsp;you</h1><div className="s1-cta"><button type="button" className="btn-key" onClick={() => file.current.click()} data-testid="hero-add">Add your clips</button><span>Free. No watermark.</span><input ref={file} type="file" hidden multiple accept="video/*,image/*" onChange={(e) => onFiles(e.target.files)} data-testid="hero-files" /></div></div>
+        <div className="s1-copy" ref={copy}><span className="s1-kick"><i aria-hidden="true" />Free AI reel editor</span><h1>Your clips,<br /><em>edited for&nbsp;you</em></h1><div className="s1-cta"><button type="button" className="btn-key" onClick={() => file.current.click()} data-testid="hero-add">Add your clips<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button><span>Free. No watermark.</span><input ref={file} type="file" hidden multiple accept="video/*,image/*" onChange={(e) => onFiles(e.target.files)} data-testid="hero-files" /></div></div>
         <div className="s1-win" ref={win}>{Ed ? <Ed active={at} /> : <Shell />}</div>
       </div>
     </section>

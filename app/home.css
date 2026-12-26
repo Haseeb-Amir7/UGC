@@ -52,3 +52,13 @@
 }
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } ::view-transition-old(root) { animation: vt-out .18s both; } ::view-transition-new(root) { animation: vt-in .28s both; } } @keyframes vt-out { to { opacity: 0; } } @keyframes vt-in { from { opacity: 0; } }
 .pn-foot, .pn-top h2 { user-select: none; } .pn-foot .cu-err { flex-basis: 100%; margin: 0; }
+
+/* ---------- v63 hero polish: editorial kicker, two-tone headline, CTA motion ---------- */
+.s1-kick { display: inline-flex; align-items: center; gap: 9px; margin: 0 0 22px; font-size: var(--s2); font-weight: 500; letter-spacing: .01em; color: #d8d5cc; text-shadow: 0 1px 14px rgba(0,0,0,.55); }
+.s1-kick i { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 12px rgba(212,255,58,.75); }
+.s1-copy h1 { text-shadow: 0 2px 40px rgba(0,0,0,.4); }
+.s1-copy h1 em { font-style: normal; font-weight: inherit; color: #908d83; }
+.s1-cta .btn-key svg { margin: 0 -4px 0 2px; transition: transform .22s cubic-bezier(.16,1,.3,1); }
+.s1-cta .btn-key:hover svg { transform: translateX(4px); }
+.s1-cta > span { text-shadow: 0 1px 12px rgba(0,0,0,.55); }
+@media (max-width: 820px) { .s1-kick { margin-bottom: 14px; } }
