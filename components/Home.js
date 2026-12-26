@@ -71,7 +71,7 @@ export default function Home() {
   const drop = async (list) => { const files = [...(list || [])].filter((f) => /^(video|image)\//.test(f.type)).slice(0, 12); if (!files.length) return; const st = await import("@/lib/engine/store"); await st.setHandoff({ files }, "editor").catch(() => {}); location.href = "/editor"; };
   return (
     <div className="home ed v41" ref={root}>
-      <Stage />
+      <Stage onFiles={drop} />
       <World>
         <Words />
         <Layers />
