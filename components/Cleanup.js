@@ -32,6 +32,8 @@ export default function Cleanup() {
 
   useEffect(() => () => { if (st.current.url) URL.revokeObjectURL(st.current.url); }, []);
 
+  useEffect(() => { import("@/lib/engine/store").then((m) => m.takeHandoff("cleanup")).then((h) => { if (h?.files?.[0]) openFile(h.files[0]); }).catch(() => {}); }, []); // a file picked on the start page
+
   function reset() { setBoxes([]); setPicked([]); setResult(null); setErr(""); setNote(""); setProgress(0); setFinder(""); }
 
   // merge vision-model boxes (0..1) with local suggestions; vision boxes first, overlapping local ones dropped
@@ -169,7 +171,7 @@ export default function Cleanup() {
             if (!aiReady()) setBusy("Loading the AI model (28 MB, only the first time)");
             out = await aiInpaint(full, big, (p) => setProgress(p));
             used = "AI rebuild";
-          } catch (e) { setNote(`AI model unavailable (${e.message}). Used the fast engine instead.`); }
+          } catch (e) { setNote("The AI rebuild is not available right now, so the fast fill was used."); }
         }
         if (!out) { out = new ImageData(new Uint8ClampedArray(full.data), full.width, full.height); inpaint(out, big, Math.max(4, Math.round(Math.max(full.width, full.height) / 240))); }
         const c = document.createElement("canvas"); c.width = out.width; c.height = out.height; c.getContext("2d").putImageData(out, 0, 0);
@@ -182,7 +184,7 @@ export default function Cleanup() {
         abort.current = new AbortController();
         const { v, file, aw, ah } = st.current;
         let eng = engine;
-        if (eng === "ai") { try { const { getSession, aiReady } = await import("@/lib/cleanup/ai"); if (!aiReady()) setBusy("Loading the AI model (28 MB, only the first time)"); await getSession(setProgress); setBusy("Cleaning every frame with AI"); setProgress(0); } catch (e) { eng = "fast"; setNote(`AI model unavailable (${e.message}). Used the fast engine instead.`); setBusy("Cleaning every frame"); } }
+        if (eng === "ai") { try { const { getSession, aiReady } = await import("@/lib/cleanup/ai"); if (!aiReady()) setBusy("Loading the AI model (28 MB, only the first time)"); await getSession(setProgress); setBusy("Cleaning every frame with AI"); setProgress(0); } catch (e) { eng = "fast"; setNote("The AI rebuild is not available right now, so the fast fill was used."); setBusy("Cleaning every frame"); } }
         const r = await cleanVideo({ v, file, mask, aw, ah, onProgress: setProgress, signal: abort.current.signal, engine: eng });
         setResult({ url: URL.createObjectURL(r.blob), type: "video", ms: Math.round(performance.now() - t0), size: `${r.W}×${r.H}`, seconds: r.seconds, used: eng === "ai" ? "AI rebuild" : "Fast" });
       }

@@ -1,41 +1,46 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useCredits, view, fmtIn } from "@/lib/engine/credits";
-import { useMe } from "@/lib/engine/account";
-import { Cap } from "@/components/SiteNav";
-import { TOOLS } from "@/lib/ui/tools";
+import { useEffect, useRef, useState } from "react";
+import { useLibrary, Card, Skeletons } from "@/components/app/library";
+import LiveTemplate from "@/components/LiveTemplate";
+import { Ico } from "@/components/SiteNav";
+import { TEMPLATES } from "@/lib/templates/list";
 
-// Everything the person has made: what is in this browser, plus what their account keeps from other devices.
-const count = (p) => (p.runs ? p.runs.reduce((a, r) => a + (r.items?.length || 0), 0) : p.images?.length || 0), coverOf = (p) => p.runs?.flatMap((r) => r.items || [])[0]?.blob || p.images?.[0]?.blob || p.product;
-const greet = () => { const h = new Date().getHours(); return h < 5 ? "Working late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; }, day = (t) => new Date(t).toLocaleDateString([], { day: "numeric", month: "short" });
+// One box to start from. It looks at what was dropped in and suggests the tool; the person can always change it.
+const TO = {
+  reel: { name: "Reel", go: "Edit my reel", href: "/editor", key: "editor", many: true, takes: /^(video|image)\//, say: "Say how to edit it. For example: 15 seconds, cut to the beat, Punjabi song", need: "Add your clips" },
+  shoot: { name: "Photoshoot", go: "Shoot my product", href: "/studio?from=home", key: "start", takes: /^image\//, say: "Describe the photo you want, or leave it empty and get a full shoot", need: "Add a product photo" },
+  ad: { name: "Video ad", go: "Make my ad", href: "/video?from=home", key: "ad", takes: /^image\//, say: "What is the product, and who is it for?", need: "Add a product photo" },
+  captions: { name: "Captions", go: "Add captions", href: "/auto", key: "captions", takes: /^video\//, say: "", need: "Add a talking video" },
+  clean: { name: "Remove a mark", go: "Clean my file", href: "/cleanup", key: "cleanup", takes: /^(video|image)\//, say: "", need: "Add a photo or video of yours" },
+};
+const guess = (files, text) => (files.some((f) => f.type.startsWith("video/")) ? (/caption|subtitle/i.test(text) ? "captions" : /watermark|remove|logo/i.test(text) ? "clean" : "reel") : files.length > 1 ? "reel" : /video ad|advert|\bad\b/i.test(text) ? "ad" : files.length === 1 || /photo|shoot|model|studio/i.test(text) ? "shoot" : "reel");
+const LOOKS = ["first-drop", "hard-cut", "cover-story", "word-pop", "polaroids", "triptych"].map((id) => TEMPLATES.find((t) => t.id === id)).filter(Boolean);
+
 export default function Dashboard() {
-  const me = useMe(), v = view(useCredits()), u = v.user, [L, setL] = useState(null), [f, setF] = useState("all"), [busy, setBusy] = useState(null), [ask, setAsk] = useState(null), [err, setErr] = useState(""), urls = useRef(new Map());
-  const mk = (id, b) => { if (!urls.current.has(id)) urls.current.set(id, URL.createObjectURL(b)); return urls.current.get(id); };
-  async function load(user) {
-    const st = await import("@/lib/engine/store"), [P, A] = await Promise.all([st.listProjects().catch(() => []), st.listAds().catch(() => [])]), mine = (x) => !x.owner || x.owner === user?.id;
-    const local = [...P.filter(mine).map((p) => ({ id: p.id, kind: "shoot", name: p.name, at: p.updatedAt, n: count(p), img: coverOf(p), raw: p })), ...A.filter(mine).map((a) => ({ id: a.id, kind: "video", name: a.name || "Video", at: a.createdAt, aspect: a.aspect, len: a.duration, vid: a.blob, raw: a }))]; const show = (more) => setL([...local, ...more].sort((a, b) => b.at - a.at)); show([]);
-    if (user) try { const { listCloud } = await import("@/lib/engine/cloud"), have = new Set(local.map((x) => x.id)); show((await listCloud()).items.filter((i) => !have.has(i.id)).map((i) => ({ id: i.id, kind: i.kind, name: i.name, at: +new Date(i.updated_at), n: i.count, aspect: i.aspect, len: +i.duration || null, thumb: i.thumb, away: true }))); const { pushLocal } = await import("@/lib/engine/cloud"); pushLocal().catch(() => {}); /* anything that was made before signing in, or while offline */ } catch { setErr("Your online work could not be loaded. What is on this device is here."); }
+  const lib = useLibrary(), [files, setFiles] = useState([]), [text, setText] = useState(""), [own, setOwn] = useState(null), [over, setOver] = useState(false), [going, setGoing] = useState(false), pick = useRef(null), id = own || guess(files, text), T = TO[id], fit = files.filter((f) => T.takes.test(f.type)), name = lib.me.user?.name?.split(" ")[0];
+  const [pics, setPics] = useState([]); useEffect(() => { const u = files.map((f) => ({ u: URL.createObjectURL(f), v: f.type.startsWith("video/") })); setPics(u); return () => u.forEach((x) => URL.revokeObjectURL(x.u)); }, [files]);
+  const add = (l) => { const ok = [...(l || [])].filter((f) => /^(video|image)\//.test(f.type)); if (ok.length) setFiles((x) => [...x, ...ok].slice(0, 30)); };
+  async function go() {
+    if (!fit.length && !(id === "reel" && text.trim())) { pick.current.click(); return; } setGoing(true);
+    const st = await import("@/lib/engine/store"); await st.setHandoff(T.key === "start" ? { product: fit[0], prompt: text.trim() } : { files: T.many ? fit : fit.slice(0, 1), text: text.trim() }, T.key).catch(() => {}); location.href = T.href;
   }
-  useEffect(() => { if (me.user !== undefined) load(me.user); }, [me.user]); useEffect(() => { const m = urls.current; return () => { m.forEach(URL.revokeObjectURL); m.clear(); }; }, []);
-  async function open(x) { if (x.kind !== "shoot") return; setBusy(x.id); setErr(""); try { if (x.away) { const { openCloud } = await import("@/lib/engine/cloud"); await openCloud(x.id); } const st = await import("@/lib/engine/store"); await st.setHandoff({ projectId: x.id }, "open"); location.href = "/studio?from=dashboard"; } catch (e) { setErr(e.message); setBusy(null); } }
-  async function remove(x) { setAsk(null); setL((l) => l.filter((y) => y.id !== x.id)); const st = await import("@/lib/engine/store"); await (x.kind === "shoot" ? st.deleteProject(x.id) : st.deleteAd(x.id)); }
-  const list = useMemo(() => (L || []).filter((x) => f === "all" || x.kind === f), [L, f]), both = L && new Set(L.map((x) => x.kind)).size > 1, name = me.user?.name?.split(" ")[0];
+  const L = lib.list, wrong = files.length > 0 && !fit.length;
   return (
-    <main className="pj" data-testid="dashboard">
-      <header><div><h1>{greet()}{name ? `, ${name}` : ""}.</h1><p>{L === null ? "Loading your work" : L.length ? `${L.length} saved ${L.length === 1 ? "project" : "projects"}.` : "Whatever you make is kept here."}</p></div>
-        <div className="pj-cr" data-testid="dash-credits"><b>{u?.left ?? 30}</b><span>credits left<small>{u?.resetAt ? `Full again in ${fmtIn(u.resetAt - Date.now())}` : `${u?.limit ?? 30} free every ${v.windowHours || 5} hours`}</small></span></div></header>
-      <nav className="pj-new" aria-label="Start something">{TOOLS.map((t) => <a key={t.id} href={t.href}><Cap n={t.id} /><span><b>{t.name}</b><small>{t.desc}</small></span></a>)}</nav>
-      {me.user === null && me.accounts && <p className="pj-note"><span>Your work is only in this browser. Make a free account to keep it and open it on your phone too.</span><a href="/signup?next=/dashboard" className="btn-line sm">Create account</a></p>}
-      {err && <p className="pj-err" role="alert">{err}</p>}
-      {both && <div className="pj-f" role="radiogroup" aria-label="Show">{[["all", "All"], ["shoot", "Shoots"], ["video", "Videos"]].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={f === k} onClick={() => setF(k)}>{l}</button>)}</div>}
-      {L === null ? <div className="pj-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="pj-card skel" />)}</div> : !L.length ? <div className="pj-empty"><h2>Nothing here yet.</h2><p>Give the editor a few raw clips. The finished reel lands on this page.</p><a href="/editor" className="btn-key">Make my first reel</a></div> : (
-        <div className="pj-grid">{list.map((x) => { const src = x.vid ? mk(x.id, x.vid) : x.img ? mk(x.id, x.img) : x.thumb; return (
-          <article key={x.id} className="pj-card" data-testid="dash-project"><div className="pj-pic" data-tilt="9">
-            {x.vid ? <video src={src} muted loop playsInline preload="metadata" controls={false} onMouseEnter={(e) => e.currentTarget.play().catch(() => {})} onMouseLeave={(e) => e.currentTarget.pause()} onClick={(e) => (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause())} aria-label={`Play ${x.name}`} /> : x.kind === "shoot" ? <button type="button" onClick={() => open(x)} disabled={!!busy} aria-label={`Open ${x.name}`}>{src && <img src={src} alt="" />}</button> : src ? <img src={src} alt="" /> : null}
-            {busy === x.id && <span className="pj-busy">Opening</span>}</div>
-            <div className="pj-cap"><div><b>{x.name}</b><small>{[x.kind === "shoot" ? `${x.n || 0} photos` : [x.aspect, x.len && `${x.len} s`].filter(Boolean).join(", "), day(x.at), x.away && x.kind === "video" && "file is on your other device"].filter(Boolean).join(" · ")}</small></div>
-              <div className="pj-do">{x.vid && <a href={src} download={`${x.name.replace(/[^\w-]+/g, "-")}.mp4`} aria-label={`Download ${x.name}`}><svg viewBox="0 0 24 24" width="19" height="19"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg></a>}{ask === x.id ? <button type="button" className="yes" onClick={() => remove(x)} onBlur={() => setAsk(null)} autoFocus>Delete?</button> : <button type="button" onClick={() => setAsk(x.id)} aria-label={`Delete ${x.name}`}><svg viewBox="0 0 24 24" width="19" height="19"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></svg></button>}</div></div>
-          </article>); })}</div>)}
+    <main className="pg hm" data-testid="dashboard">
+      <header className="pg-head"><h1>{name ? `What are we making, ${name}?` : "What are we making?"}</h1></header>
+      <section className={`mb ${over ? "over" : ""}`} aria-label="Start something" onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }} onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}>
+        <div className="mb-to" role="radiogroup" aria-label="What to make">{Object.entries(TO).map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={id === k} onClick={() => setOwn(k)} data-testid={`mk-${k}`}><Ico n={k} s={19} />{t.name}</button>)}</div>
+        <div className="mb-in">
+          <button type="button" className="mb-add" onClick={() => pick.current.click()} data-testid="mk-add">{pics.length ? <><span className="mb-pics">{pics.slice(0, 3).map((p) => (p.v ? <video key={p.u} src={`${p.u}#t=0.6`} muted playsInline preload="metadata" /> : <img key={p.u} src={p.u} alt="" />))}</span><em>{files.length} {files.length === 1 ? "file" : "files"}, add more</em></> : <><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></i><b>{T.need}</b><em>Drop here, or browse</em></>}</button>
+          {T.say ? <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") go(); }} placeholder={T.say} aria-label="Describe what you want" maxLength={600} data-testid="mk-text" /> : <p className="mb-say">{id === "captions" ? "Every word is heard and set in the style you pick next." : "You choose the area on the next screen. Only use files that are yours."}</p>}
+        </div>
+        <div className="mb-end">{wrong ? <span role="alert">{T.name} needs {T.takes.test("video/x") && !T.takes.test("image/x") ? "a video" : "a photo"}. Yours will not fit here.</span> : files.length > 0 ? <button type="button" className="mb-x" onClick={() => { setFiles([]); setOwn(null); }}>Clear</button> : <span />}<button type="button" className="btn-go" onClick={go} disabled={going || wrong} data-testid="mk-go">{going ? "Opening" : T.go}</button></div>
+        <input ref={pick} type="file" hidden multiple accept="video/*,image/jpeg,image/png,image/webp" onChange={(e) => { add(e.target.files); e.target.value = ""; }} data-testid="mk-files" />
+      </section>
+      {lib.err && <p className="pg-err" role="alert">{lib.err}</p>}
+      {(L === null || L.length > 0) && <section className="hm-sec"><div className="hm-t"><h2>Recent</h2><a href="/projects">All projects</a></div>{L === null ? <Skeletons /> : <div className="lb-grid">{L.slice(0, 5).map((x) => <Card key={x.id} x={x} lib={lib} />)}</div>}</section>}
+      <section className="hm-sec"><div className="hm-t"><h2>Start from a template</h2><a href="/templates">All templates</a></div><div className="hm-tp">{LOOKS.map((t) => <a key={t.id} href={`/templates?t=${t.id}`} data-testid={`hm-${t.id}`}><LiveTemplate tpl={t} w={300} /><b>{t.name}</b></a>)}</div></section>
+      {lib.me.user === null && lib.me.accounts && <p className="pg-note"><span>Your work is only in this browser. A free account keeps it and opens it on your phone too.</span><a href="/signup?next=/dashboard" className="btn-line sm">Create account</a></p>}
     </main>
   );
 }

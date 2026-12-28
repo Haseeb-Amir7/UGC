@@ -16,7 +16,7 @@ export default function SiteNav({ home = false, credits = null }) {
   const path = usePathname(), me = useMe(), [open, setOpen] = useState(false), [solid, setSolid] = useState(false), box = useRef(null), shut = useRef(0), tool = TOOLS.find((t) => t.href === path && t.id !== "templates");
   useEffect(() => { if (!home) return; const f = () => setSolid(scrollY > 60); f(); addEventListener("scroll", f, { passive: true }); return () => removeEventListener("scroll", f); }, [home]);
   useEffect(() => { if (!open) return; const k = (e) => { if (e.key === "Escape") { setOpen(false); box.current?.querySelector(".nv-t")?.focus(); } }, d = (e) => { if (!box.current?.contains(e.target)) setOpen(false); }; addEventListener("keydown", k); addEventListener("pointerdown", d); return () => { removeEventListener("keydown", k); removeEventListener("pointerdown", d); }; }, [open]);
-  const mouse = (e) => e.pointerType === "mouse", LINKS = [["/templates", "Templates"], ["/pricing", "Pricing"], ["/dashboard", "Projects"]];
+  const mouse = (e) => e.pointerType === "mouse", LINKS = [["/templates", "Templates"], ["/pricing", "Pricing"]];
   return (
     <header className={`nv ${home ? "at-home" : "at-app"} ${solid ? "solid" : ""} ${open ? "open" : ""}`} data-testid="nav" ref={box}>
       <a href="/" className="h-logo" aria-label="Editside home"><img src="/editside-mark.svg" alt="" width="30" height="30" className="lm-mark" /><b className="lm-word">Editside</b></a>
@@ -25,7 +25,7 @@ export default function SiteNav({ home = false, credits = null }) {
         {LINKS.map(([h, l]) => <a key={h} href={h} className={path === h ? "on" : ""} aria-current={path === h ? "page" : undefined} onPointerEnter={(e) => mouse(e) && setOpen(false)}>{l}</a>)}
         <div className="nv-menu" id="nv-menu" inert={!open} data-testid="nav-menu"><div>{TOOLS.map((t, i) => <a key={t.id} href={t.href} style={{ "--i": i }} aria-current={path === t.href ? "page" : undefined}><Cap n={t.id} /><span><b>{t.name}</b><small>{t.desc}</small></span></a>)}</div></div>
       </nav>
-      <div className="nv-r">{credits}{me.user ? <a href="/account" className="nv-me" aria-label="Your account" data-testid="nav-me">{first(me.user)}</a> : <a href="/signin" className="nv-in" data-testid="nav-signin">Sign in</a>}{home ? <a href="/editor" className={solid ? "btn-key sm" : "btn-line sm"}>Open editor</a> : !me.user && <a href="/signup" className="btn-line sm">Sign up</a>}</div>
+      <div className="nv-r">{credits}{me.user ? <a href="/account" className="nv-me" aria-label="Your account" data-testid="nav-me">{first(me.user)}</a> : <a href="/signin" className="nv-in" data-testid="nav-signin">Sign in</a>}<a href="/dashboard" className={solid || !home ? "btn-key sm" : "btn-line sm"} data-testid="nav-open">Open Editside</a></div>
     </header>
   );
 }
@@ -37,9 +37,9 @@ export function Dock({ home = false }) {
   const tab = (href, l, d, extra) => <a href={href} className={path === href ? "on" : ""} aria-current={path === href ? "page" : undefined} {...extra}>{d}<span>{l}</span></a>, tool = TOOLS.some((t) => t.href === path && t.id !== "templates");
   return <>
     <nav className={`mdock ${home ? "float" : ""}`} aria-label="App" data-testid="dock">
-      {tab("/", "Home", <Line d={D.home} />)}{tab("/templates", "Templates", <Line d={D.grid} />)}
+      {tab("/dashboard", "Home", <Line d={D.home} />)}{tab("/templates", "Templates", <Line d={D.grid} />)}
       <button type="button" className={`mdock-go ${tool ? "at" : ""}`} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label="Create" data-testid="dock-create"><i><Line d={D.plus} s={22} w={2.2} /></i></button>
-      {tab("/dashboard", "Projects", <Line d={D.box} />)}{tab(me.user ? "/account" : "/signin", me.user ? "Account" : "Sign in", me.user ? <em>{first(me.user)}</em> : <Line d={D.me} />)}
+      {tab("/projects", "Projects", <Line d={D.box} />)}{tab(me.user ? "/account" : "/signin", me.user ? "Account" : "Sign in", me.user ? <em>{first(me.user)}</em> : <Line d={D.me} />)}
     </nav>
     <dialog className="msheet" ref={dlg} onClose={() => { setOpen(false); setDy(0); }} onClick={(e) => { if (e.target === dlg.current) setOpen(false); }} aria-label="Create" data-testid="dock-sheet">
       <div className="msheet-in" style={dy ? { transform: `translateY(${dy}px)`, transition: "none" } : undefined}>

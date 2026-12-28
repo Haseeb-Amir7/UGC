@@ -4,7 +4,6 @@ import { scrollTo } from "@/lib/ui/clock";
 import { useScene, dust, clamp, ease } from "./World";
 
 import { clip, picture, sheet, SHOTS } from "./footage";
-import { Arrow } from "./Words";
 
 // Twelve templates on the inside of a curved wall over a dark glossy floor. The one in front plays,
 // drawn by the same code that exports the video. Scroll walks along the wall. The visitor's own
@@ -12,11 +11,12 @@ import { Arrow } from "./Words";
 export const CARDS = [["first-drop", "First Drop"], ["behind-you", "Behind You"], ["hard-cut", "Hard Cut"], ["polaroids", "Polaroids"], ["price-drop", "Price Drop"], ["word-pop", "Word Pop"], ["contact-sheet", "Contact Sheet"], ["whip-pan", "Whip Pan"], ["cover-story", "Cover Story"], ["three-reasons", "Three Reasons"], ["paper-quote", "Paper Quote"], ["triptych", "Triptych"]];
 const N = CARDS.length, STEP = 0.34, TW = 270, TH = 480, MEDIA = { "first-drop": [8, 6, 12], "hard-cut": ["steps", 9, "shoes", 11, "board", "coat"], polaroids: [9, 12, 7, 11, 8], "price-drop": [8, 12], "word-pop": ["man"], "contact-sheet": [6, 7, 8, 9, 11, 12, 13, 14, 15], "whip-pan": ["coat", "steps", "shoes", "colour"], "cover-story": [0, 1, 9, 5], "three-reasons": [6], "paper-quote": ["man"], triptych: ["steps", "coat", "shoes", 12, "colour", 9] };
 const turn = (d) => ((((d + N / 2) % N) + N) % N) - N / 2; // the wall is a loop, so it never has an empty side
+const Arrow = ({ r }) => <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={r ? { rotate: "180deg" } : undefined}><path d="M19 12H5 M11 6l-6 6 6 6" /></svg>;
 export default function TemplateWall() {
   const box = useRef(null), stage = useRef(null), pick = useRef(null), T = useRef({ pos: 0, goal: 0, mine: null, drag: 0 }), [at, setAt] = useState(0), [mine, setMine] = useState(null), [files, setFiles] = useState([]), [err, setErr] = useState("");
   T.current.mine = mine;
   useScene(box, (S, A) => {
-    const s = T.current, far = dust(S.small ? 16 : 44, 400), L = S.layers(TW, TH, N), c = document.createElement("canvas"), g = (c.width = TW, c.height = TH, c.getContext("2d", { alpha: false })), cards = CARDS.map(([id], i) => ({ id, i, S: null, ms: null, has: false, want: false })); let K = null, alive = true, shown = -1, had = null, free = 0, img = null, playing = null;
+    const s = T.current, far = dust(0, 400), L = S.layers(TW, TH, N), c = document.createElement("canvas"), g = (c.width = TW, c.height = TH, c.getContext("2d", { alpha: false })), cards = CARDS.map(([id], i) => ({ id, i, S: null, ms: null, has: false, want: false })); let K = null, alive = true, shown = -1, had = null, free = 0, img = null, playing = null;
     sheet().then((m) => { if (!m || !alive) return; img = m; for (const k of cards) { const a = (MEDIA[k.id] || ["man"])[0], i = typeof a === "number" ? a : SHOTS.find((z) => z.id === a)?.cell ?? 7; g.drawImage(m, (i % 4) * 240, Math.floor(i / 4) * 426, 240, 426, 0, 0, TW, TH); L.put(k.i, c); } });
     // the tool's drawing code is only fetched when the wall is close
     const boot = async () => { const [{ TEMPLATES, defaults }, { makeState, paint, openDemo, demoMask }, { loadFonts }, { planOf }] = await Promise.all([import("@/lib/templates/list"), import("@/lib/templates/media"), import("@/lib/templates/kit"), import("@/components/LiveTemplate")]); await loadFonts(); if (alive) { K = { TEMPLATES, defaults, makeState, paint, openDemo, demoMask, planOf, loadFonts }; for (const k of cards) k.tpl = TEMPLATES.find((z) => z.id === k.id); } }; let booted = false;

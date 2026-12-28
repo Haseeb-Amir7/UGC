@@ -21,7 +21,8 @@ const eng_PUTER = [
   { id: "black-forest-labs/flux-2-pro", label: "Premium 4" },
   { id: "x-ai/grok-imagine-image-2.0", label: "Premium 5" },
 ];
-import { BRAINS, BRAIN_LABEL, brainOf } from "@/lib/shared/brains";
+import { BRAINS, brainOf } from "@/lib/shared/brains";
+import { plain } from "@/lib/ui/plain";
 const ENGINES = [
   { value: "auto", label: "Auto", sub: "Picks the best one for you", cost: 1, tag: "Recommended" },
   { value: "fast", label: "Fast", sub: "Quick results, good for trying ideas", cost: 1 },
@@ -62,6 +63,7 @@ function Chip({ id, label, value, children, wide, pop, onToggle }) {
     </div>
   );
 }
+
 
 export default function Photoshoot() {
   const [file, setFile] = useState(null);
@@ -115,7 +117,7 @@ export default function Photoshoot() {
   async function loadStyle(src) {
     setStyleBusy(true); setError("");
     try { const eng = await import("@/lib/engine/shoot"); setStyleRef(await eng.readStyle(src, accessCode)); setStyleUrl(""); }
-    catch (e) { setError(e.message); } finally { setStyleBusy(false); }
+    catch (e) { setError(plain(e)); } finally { setStyleBusy(false); }
   }
   const [progress, setProgress] = useState({ text: "", done: 0, total: 0 });
   const [error, setError] = useState("");
@@ -394,7 +396,7 @@ export default function Photoshoot() {
     let quotaHit = false, cref = null, setRef = null;
     if (opts.keepModel && shots.some((sh) => peopleShot(sh, castNow))) {
       setProgress({ text: castRef?.own || castRef?.sig === castSig ? "Using your model" : "Casting your model (same face and body in every shot)", done: 0, total: shots.length });
-      try { cref = await ensureCast(false, p.category); } catch (e) { setError(`Could not create the model reference, people shots will vary: ${e.message}`); }
+      try { cref = await ensureCast(false, p.category); } catch (e) { plain(e); setError("The same face could not be kept this time, so people may differ between photos."); }
     }
     for (let i = 0; i < shots.length; i++) {
       if (stop.current) break;
@@ -411,9 +413,9 @@ export default function Photoshoot() {
           setError(`You have used all your credits for now. They refill${e.resetAt ? ` at ${fmtAt(e.resetAt)}` : " soon"}. Studio shots and ad variants keep working.`);
         } else if (e.code === "quota" || e.code === "not_configured") {
           quotaHit = true;
-          setError(e.code === "quota" ? `Free AI image allowance is used up for now. Studio and front shots still render in your browser. (${e.message})` :
-            opts.engine === "puter" ? e.message : "No AI image engine is set up on the server yet. Studio and front shots still work, or switch the engine to Premium.");
-        } else setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: [...r.items, { id: crypto.randomUUID(), shot, title: shotTitle(shot, p), error: e.message, aspect: opts.aspect }] })));
+          setError(e.code === "quota" ? `Free AI image allowance is used up for now. Studio and front shots still render.` :
+            opts.engine === "puter" ? plain(e) : "No AI image engine is set up on the server yet. Studio and front shots still work, or switch the engine to Premium.");
+        } else setRuns((rs) => rs.map((r) => (r.id !== runId ? r : { ...r, items: [...r.items, { id: crypto.randomUUID(), shot, title: shotTitle(shot, p), error: plain(e), aspect: opts.aspect }] })));
       }
     }
     setProgress({ text: "", done: 0, total: 0 }); setBusy(false);
@@ -422,7 +424,7 @@ export default function Photoshoot() {
   async function regenerate(runId, item, promptOverride) {
     setBusy(true); setProgress({ text: `Regenerating ${item.title}`, done: 0, total: 1 });
     try { await runShot({ ...item.shot, seed: Math.floor(Math.random() * 1e9), variation: (item.shot.variation || 0) + 1, exact: promptOverride ? false : item.shot.exact }, { profile, promptOverride, ...(item.ctxRefs || {}) }, runId, item.id); }
-    catch (e) { setError(e.message); }
+    catch (e) { setError(plain(e)); }
     setProgress({ text: "", done: 0, total: 0 }); setBusy(false); setEditing(null);
   }
 
@@ -481,7 +483,159 @@ export default function Photoshoot() {
   const choose = (fn) => (...a) => { fn(...a); setPop(null); };
 
   return (
-    <div className="ws" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); file ? pickExtras(e.dataTransfer.files) : pickMain(e.dataTransfer.files); }}>
+    <div className="wk ps" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); file ? pickExtras(e.dataTransfer.files) : pickMain(e.dataTransfer.files); }}>
+      <aside className="wk-side" aria-label="Photoshoot settings" ref={dockRef}>
+        <div className="wk-scroll">
+          <h1>Photoshoot</h1>
+          <section className="wk-s"><h2>Product</h2>
+            {file ? (
+              <div className="ps-prod"><button type="button" className="ps-main" onClick={() => fileRef.current?.click()} title="Replace product photo"><img src={file.url} alt="Product" /><span>Replace</span></button>
+                <div>{extras.map((x, i) => <span key={x.url} className="ps-ex"><img src={x.url} alt={`Side ${i + 1}`} /><button type="button" onClick={() => setExtras((e) => e.filter((_, j) => j !== i))} aria-label="Remove">✕</button></span>)}
+                  {extras.length < 3 && <button type="button" className="ps-ex add" onClick={() => extraRef.current?.click()} aria-label="Add another side"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>}
+                  <small>{extras.length ? `${extras.length + 1} sides added` : "Add the back or a side for truer angles"}</small></div></div>
+            ) : (
+              <button type="button" className="wk-drop" onClick={() => fileRef.current?.click()} data-testid="add-product"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></i><b>Add a product photo</b><span>Drop it here, or browse. JPG, PNG or WebP</span></button>
+            )}
+            <input ref={fileRef} type="file" data-testid="shoot-photo" accept={ACCEPT.join(",")} hidden onChange={(e) => pickMain(e.target.files)} />
+            <input ref={extraRef} type="file" data-testid="shoot-extra" multiple accept={ACCEPT.join(",")} hidden onChange={(e) => pickExtras(e.target.files)} />
+          </section>
+          <section className="wk-s"><h2><label htmlFor="ps-prompt">The shot</label><small>Optional</small></h2>
+            <textarea id="ps-prompt" className="wk-text" data-testid="prompt" rows={3} value={prompt} maxLength={600} onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !busy && file) run(); }} placeholder="On a cafe table in morning light. Leave it empty and the whole shoot is planned for you." />
+          </section>
+          <section className="wk-s"><h2>Model</h2>
+              <div className="cast2">
+                {CAST.map((c) => {
+                  const dis = c.id === "kid" && kidBlocked;
+                  return <button type="button" key={c.id} className={`castc ${cast.cast === c.id ? "on" : ""}`} disabled={dis} title={dis ? "Not available for this product type" : c.hint} onClick={() => pickCast(c.id)} data-testid={`cast-${c.id}`}><Glyph id={c.id} /><span>{c.label}</span></button>;
+                })}
+              </div>
+            <Chip pop={pop} onToggle={togglePop} id="cast" label="Age, look and face" value={<span className="cast-v" data-testid="castref">{isPerson(cast.cast) && opts.keepModel && (castBusy ? <i className="face busy" /> : castReady ? <img className="face" src={castRef.url} alt="Model reference" /> : null)}{isPerson(cast.cast) ? (castReady ? "Cast" : "Auto") : "Not used"}</span>} wide>
+              {!["none", "hands"].includes(cast.cast) && (
+                <div className="pgrid">
+                  {castInfo?.ages?.length > 1 && <label>Age<select className="select" value={cast.age} onChange={(e) => setCast((o) => ({ ...o, age: e.target.value }))}>{castInfo.ages.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+                  <label>Ethnicity<select className="select" value={cast.ethnicity} onChange={(e) => setCast((o) => ({ ...o, ethnicity: e.target.value }))}>{ETHNICITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+                  {cast.cast !== "kid" && <label>Look<select className="select" value={cast.look} onChange={(e) => setCast((o) => ({ ...o, look: e.target.value }))}>{MODEL_OPTIONS.look.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+                  <label>Light<select className="select" value={cast.light} onChange={(e) => setCast((o) => ({ ...o, light: e.target.value }))}>{MODEL_OPTIONS.light.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+                </div>
+              )}
+              {isPerson(cast.cast) && (
+                <div className="castref">
+                  <label className="switch"><input type="checkbox" checked={opts.keepModel} onChange={(e) => setOpts((o) => ({ ...o, keepModel: e.target.checked }))} /><span className="knob" />Same face and body in every shot</label>
+                  {opts.keepModel && (
+                    <div className="castref-row">
+                      <div className="castref-img">{castBusy ? <span className="shimmer">Casting…</span> : castReady ? <img src={castRef.url} alt="Model reference" onClick={() => setLightbox({ url: castRef.url, title: "Model reference" })} /> : <span className="hint">Made on first run</span>}</div>
+                      <div className="castref-actions">
+                        <button type="button" className="tbtn" disabled={castBusy || busy} onClick={() => ensureCast(true).catch((e) => setError(plain(e)))} data-testid="new-face">{castRef ? "New face" : "Cast now"}</button>
+                        <button type="button" className="tbtn" onClick={() => ownRef.current?.click()}>Use my own photo</button>
+                        {castRef?.own && <button type="button" className="linkish small" onClick={() => setCastRef(null)}>Remove my photo</button>}
+                        <input ref={ownRef} type="file" accept={ACCEPT.join(",")} hidden onChange={(e) => useOwnModel(e.target.files)} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              {!isPerson(cast.cast) && <p className="hint">Pick a person above to choose their age, look and face.</p>}
+            </Chip>
+          </section>
+          <section className="wk-s"><h2>Format</h2><div className="chips2" role="radiogroup" aria-label="Aspect">
+                {Object.keys(ASPECTS).map((k) => { const [w, h] = ASPECT_BOX[k] || [16, 16]; return (
+                  <button type="button" key={k} role="radio" aria-checked={opts.aspect === k} className={`chip2 ar ${opts.aspect === k ? "on" : ""}`} data-testid={`aspect-${k}`} onClick={((f) => f)(() => setOpts((o) => ({ ...o, aspect: k })))}>
+                    <i style={{ width: w, height: h }} />{k}</button>); })}
+              </div></section>
+          <section className="wk-s"><h2>Photos</h2><div className="chips2" role="radiogroup" aria-label="Count">
+                {COUNTS.map((n) => <button type="button" key={n} role="radio" aria-checked={opts.count === n} className={`chip2 ${opts.count === n ? "on" : ""}`} data-testid={`count-${n}`} onClick={((f) => f)(() => setOpts((o) => ({ ...o, count: n })))}>{n}</button>)}
+              </div></section>
+          <section className="wk-s wk-rows">
+            <input ref={styleFile} type="file" accept="image/*" hidden data-testid="style-file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) loadStyle({ file: f }); }} />
+            <Chip pop={pop} onToggle={togglePop} id="style" label="Style" value={styleBusy ? "Reading…" : styleRef ? "Reference" : opts.template && !["auto", "none"].includes(opts.template) ? "Template" : opts.template === "none" ? "Off" : "Auto"} wide>
+              <div className="styleref">
+                <b className="styleref-h">Template</b>
+                <p className="hint">{profile ? `Ad templates for ${profile.category.replace("_", " ")}, based on the top ads on Pinterest. Auto mixes them across the shoot.` : "Templates fit your product after the first Generate. Auto picks them for you."}</p>
+                <div className="tpl-chips" role="radiogroup" aria-label="Template">
+                  {[{ id: "auto", name: "Auto" }, ...(TEMPLATES[profile?.category] || (profile ? TEMPLATES.other : [])), { id: "none", name: "No template" }].map((t) => (
+                    <button key={t.id} type="button" role="radio" aria-checked={(opts.template || "auto") === t.id} data-testid={`tpl-${t.id}`} className={`chip2 ${(opts.template || "auto") === t.id ? "on" : ""}`} onClick={() => setOpts((o) => ({ ...o, template: t.id }))}>
+                      {t.name}{t.kind ? <small> · {t.kind === "model" ? "model" : "product"}</small> : null}
+                    </button>
+                  ))}
+                </div>
+                <b className="styleref-h">Or copy a look you like</b>
+                <p className="hint">Paste a Pinterest pin or any ad you like. The AI copies its look (set, colours, light, pose, props) into new, original photos of your product. The reference picture itself is never reused.</p>
+                <div className="styleref-row">
+                  <input type="url" inputMode="url" placeholder="https://www.pinterest.com/pin/…" value={styleUrl} onChange={(e) => setStyleUrl(e.target.value)} data-testid="style-url" aria-label="Reference link" />
+                  <button type="button" className="chip2 on" disabled={!styleUrl.trim() || styleBusy} onClick={() => loadStyle({ url: styleUrl.trim() })} data-testid="style-use">Use link</button>
+                </div>
+                <button type="button" className="chip2" disabled={styleBusy} onClick={() => styleFile.current?.click()}>Upload a screenshot instead</button>
+                {styleRef && (
+                  <div className="styleref-card" data-testid="style-card">
+                    {styleRef.preview && <img src={styleRef.preview} alt="Style reference" />}
+                    <div>
+                      <b>{styleRef.style.mood || "Your reference"}</b>
+                      <small>{styleRef.style.summary || styleRef.style.background}</small>
+                      <span className="sw">{styleRef.style.palette.map((h) => <i key={h} style={{ background: h }} />)}</span>
+                      <button type="button" className="linkbtn" onClick={() => setStyleRef(null)}>Remove</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Chip>
+            <Chip pop={pop} onToggle={togglePop} id="scene" label="Scene" value={opts.oneSet ? "One set" : "Mixed"}>
+              <div className="opt-list" role="radiogroup" aria-label="Scene">
+                <button type="button" role="radio" aria-checked={!opts.oneSet} className={!opts.oneSet ? "on" : ""} data-testid="scene-mixed" onClick={choose(() => setOpts((o) => ({ ...o, oneSet: false })))}><b>Mixed shoot</b><small>Studio, lifestyle, model and UGC</small></button>
+                <button type="button" role="radio" aria-checked={opts.oneSet} className={opts.oneSet ? "on" : ""} data-testid="scene-set" onClick={choose(() => setOpts((o) => ({ ...o, oneSet: true })))}><b>One set</b><small>Same place, many camera angles</small></button>
+              </div>
+            </Chip>
+            <Chip pop={pop} onToggle={togglePop} id="variants" label="Variants" value={opts.variants ? `+${opts.variants} each` : "None"}>
+              <div className="chips2" role="radiogroup" aria-label="Variants">
+                {VARIANTS.map((n) => <button type="button" key={n} role="radio" aria-checked={opts.variants === n} className={`chip2 ${opts.variants === n ? "on" : ""}`} data-testid={`variants-${n}`} onClick={choose(() => setOpts((o) => ({ ...o, variants: n })))}>{n ? `+${n}` : "None"}</button>)}
+              </div>
+              <p className="hint">Feed, story, crops, colour grades and headline versions of every AI photo. Free, made in your browser.</p>
+            </Chip>
+            <Chip pop={pop} onToggle={togglePop} id="engine" label="Quality" value={engInfo.label} wide>
+              <div className="engines" role="radiogroup" aria-label="Quality">
+                {ENGINES.map((e) => {
+                  const c = credits.ready ? credits.choice(e.value) : { available: true, note: "" };
+                  return (
+                    <button type="button" key={e.value} role="radio" aria-checked={opts.engine === e.value} disabled={!c.available} data-testid={`engine-${e.value}`}
+                      className={`eng ${opts.engine === e.value ? "on" : ""} ${c.available ? "" : "dead"}`} onClick={choose(() => setOpts((o) => ({ ...o, engine: e.value })))}>
+                      <span className="eng-main"><b>{e.label}</b>{e.tag && <span className="eng-tag">{e.tag}</span>}<small>{e.sub}</small></span>
+                      <span className="eng-side"><span className="eng-cost">{e.cost ? <><Bolt s={11} />{e.cost}</> : "own"}</span><small>{engineNote(c)}</small></span>
+                    </button>
+                  );
+                })}
+              </div>
+              {opts.engine === "puter" && (
+                <div className="pmodels" role="radiogroup" aria-label="Premium model">
+                  {eng_PUTER.map((m) => <button type="button" key={m.id} role="radio" aria-checked={opts.puterModel === m.id} className={`chip2 ${opts.puterModel === m.id ? "on" : ""}`} data-testid={`pmodel-${m.label.replace(/\W+/g, "-").toLowerCase()}`} onClick={() => setOpts((o) => ({ ...o, puterModel: m.id }))}>{m.label}</button>)}
+                  <p className="hint">Runs on the visitor's own free Puter account. A sign-in popup appears the first time. We never pay for it and neither do you while their free allowance lasts.</p>
+                </div>
+              )}
+                          <div className="brains" role="radiogroup" aria-label="AI brain">
+                <p className="brain-h"><b>AI brain</b><small>Writes the plan, headlines and video scripts</small></p>
+                {BRAINS.map((b) => (
+                  <button type="button" key={b.value} role="radio" aria-checked={brain === b.value} data-testid={`brain-${b.value}`}
+                    className={`brain ${brain === b.value ? "on" : ""}`} onClick={choose(() => setBrain(b.value))}>
+                    <b>{b.label}</b>{b.tag && <span className="eng-tag">{b.tag}</span>}<small>{b.sub}</small>
+                  </button>
+                ))}
+              </div>
+            </Chip>
+            <button type="button" className="chipbtn" onClick={() => { setPop(null); setAdv(true); }} data-testid="open-settings"><span className="cb-l">Shoot plan and checks</span><b>Open</b><span className="cb-car" aria-hidden="true">▾</span></button>
+          </section>
+        </div>
+        <div className="wk-end">
+          {error && <div className="toast2" role="alert" data-testid="shoot-error">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss">✕</button></div>}
+          {busy && (
+            <div className="c-progress"><span className="shimmer">{progress.text || "Working"}{tick > 4 ? ` · ${tick}s` : ""}{tick > 25 ? " · free engine is queueing, hang on" : ""}</span>
+              <div className="bar"><div style={{ width: `${progress.total ? Math.max(4, (progress.done / progress.total) * 100) : 8}%` }} /></div>
+              <button type="button" className="linkish small" onClick={() => { stop.current = true; }}>Stop</button></div>
+          )}
+          <button type="button" className="btn-go" data-testid="run" data-state={busy ? "busy" : "idle"} disabled={busy || !file} onClick={run} title="Ctrl + Enter">{busy ? `${progress.total ? `Shooting ${progress.done + 1 > progress.total ? progress.total : progress.done + 1} of ${progress.total}` : "Studying your product"}` : `Shoot ${totalOut} photos`}</button>
+          <p className="wk-cost" data-testid="plan">{credits.userOut && opts.engine !== "puter" ? `Credits refill in ${fmtIn(u.resetAt - Date.now())}. Studio shots and variants still work.` : opts.engine === "puter" ? "Runs on your own account" : `About ${estCost} of your ${u ? u.left : "…"} credits`}</p>
+        </div>
+      </aside>
+
+      <section className="wk-main">
       {all.length > 0 && (
         <div className="ws-bar">
           <div className="tabs" role="tablist">
@@ -500,24 +654,10 @@ export default function Photoshoot() {
 
       <div className="cscroll">
         {empty && (
-          <div className="ws-empty">
-            <h1>New photoshoot</h1>
-            <p>Add your product photo below, pick a model, and hit Generate. Leave the prompt empty and the AI creative director plans the whole shoot.</p>
-            <div className="ws-looks">
-              {LOOKS.slice(0, 6).map((l) => (
-                <button type="button" key={l.id} className="ws-look" onClick={() => setPrompt(`${l.t}, ${l.g.toLowerCase()} style photo`)}>
-                  <img src={pexels(l.id, 360)} alt="" loading="lazy" /><span><small>{l.g}</small>{l.t}</span>
-                </button>
-              ))}
-            </div>
-            {projects.length > 0 && (
-              <div className="recent"><div className="cap-t">Recent projects</div>
-                <div className="recent-row">{projects.slice(0, 8).map((x) => (
-                  <div key={x.id} className="recent-card"><button type="button" onClick={() => loadProject(x)} className="proj-open">{x.images?.[0] && <img src={URL.createObjectURL(x.images[0].blob)} alt="" />}<span>{x.name}</span><small>{x.images?.length || 0} images</small></button>
-                    <button type="button" className="x" onClick={() => removeProject(x.id)} aria-label={`Delete ${x.name}`}>✕</button></div>))}
-                </div>
-              </div>
-            )}
+          <div className="ps-start">
+            <h2>{file ? "Pick a look, or shoot now" : "Pick a look to start from"}</h2>
+            <div className="ps-looks">{LOOKS.slice(0, 8).map((l) => { const line = `${l.t}, ${l.g.toLowerCase()} style photo`; return <button type="button" key={l.id} aria-pressed={prompt === line} onClick={() => setPrompt((p) => (p === line ? "" : line))}><img src={pexels(l.id, 480)} alt="" loading="lazy" /><span><b>{l.t}</b>{l.g}</span></button>; })}</div>
+            {projects.length > 0 && <><h2>Your last shoots</h2><div className="ps-last">{projects.slice(0, 6).map((x) => <button key={x.id} type="button" onClick={() => loadProject(x)}>{x.images?.[0] && <img src={URL.createObjectURL(x.images[0].blob)} alt="" />}<span><b>{x.name}</b>{x.images?.length || 0} photos</span></button>)}</div></>}
           </div>
         )}
 
@@ -527,8 +667,8 @@ export default function Photoshoot() {
               <span className="muted small">{analysis.source === "keywords" ? "basic" : ""}</span>}</div>
             {analysis.status !== "busy" && copyInfo && (
               copyInfo.error
-                ? <p className="copy-by err" data-testid="copy-by">{BRAIN_LABEL[copyInfo.brain]} could not write copy ({copyInfo.error}). Using the vision brief.</p>
-                : <div className="copy-by" data-testid="copy-by"><span>Ad copy by <b>{BRAIN_LABEL[copyInfo.brain]}</b></span>
+                ? <p className="copy-by err" data-testid="copy-by">Headlines did not come through this time. The shoot uses the brief below.</p>
+                : <div className="copy-by" data-testid="copy-by"><span>Headlines, tap to copy</span>
                     <div className="copy-heads">{copyInfo.headlines?.map((h) => <button type="button" key={h} className="chip2" title="Copy headline" onClick={() => navigator.clipboard?.writeText(h)}>{h}</button>)}</div></div>
             )}
             {profile && (
@@ -564,7 +704,7 @@ export default function Photoshoot() {
                 <div key={`sk${i}`} className="tile skel" style={{ aspectRatio: opts.aspect.replace(":", "/") }}>{i === 0 && <span>{progress.text}</span>}</div>
               ))}
               {r.items.map((it, i) => !showItem(it) ? null : it.error ? (
-                <div key={it.id} className="tile err" style={{ aspectRatio: it.aspect.replace(":", "/") }}><span>{it.title}</span><small>{it.error}</small></div>
+                <div key={it.id} className="tile err" style={{ aspectRatio: it.aspect.replace(":", "/") }}><span>{it.title}</span><small>{it.error}</small><button type="button" className="tbtn" disabled={busy} data-testid="retry" onClick={() => regenerate(r.id, it)}>Try again</button></div>
               ) : (
                 <figure key={it.id} className={`tile ${it.selected ? "sel" : ""}`} data-testid="shot">
                   <div className="tile-img" style={{ aspectRatio: it.aspect.replace(":", "/") }}>
@@ -580,7 +720,7 @@ export default function Photoshoot() {
                   </div>
                   <figcaption><b>{it.title}</b>
                     <span className="chips">
-                      <span className="chip">{it.engine === "browser" ? "Exact product" : it.cover ? "Cover ad" : it.variant ? "Ad variant" : it.swapped ? "Exact product (people shot failed QA)" : it.locked ? "Exact product · AI set" : it.handLocked ? "Real product in hand" : it.engine}</span>
+                      <span className="chip">{it.engine === "browser" ? "Exact product" : it.cover ? "Cover ad" : it.variant ? "Ad variant" : it.swapped ? "Exact product (people shot failed QA)" : it.locked ? "Exact product · AI set" : it.handLocked ? "Real product in hand" : "Your product, new scene"}</span>
                       {it.qa && <span className={`chip ${it.qa.verdict === "pass" ? "ok" : it.qa.verdict === "fail" ? "bad" : ""}`} title={(it.qa.defects || []).join(", ")}>QA {it.qa.product_match}/10</span>}
                     </span>
                   </figcaption>
@@ -595,170 +735,8 @@ export default function Photoshoot() {
             </div>
           </div>
         ))}
-        <div className="dock-space" />
       </div>
-
-      {/* ---------------- docked composer ---------------- */}
-      <div className="dock" ref={dockRef}>
-        {error && <div className="toast2" data-testid="shoot-error">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss">✕</button></div>}
-        <div className={`composer2 ${busy ? "busy" : ""}`}>
-          {busy && (
-            <div className="c-progress"><span className="shimmer">{progress.text || "Working"}{tick > 4 ? ` · ${tick}s` : ""}{tick > 25 ? " · free engine is queueing, hang on" : ""}</span>
-              <div className="bar"><div style={{ width: `${progress.total ? Math.max(4, (progress.done / progress.total) * 100) : 8}%` }} /></div>
-              <button type="button" className="linkish small" onClick={() => { stop.current = true; }}>Stop</button></div>
-          )}
-          <div className="c-main">
-            <div className="c-product">
-              {file ? (
-                <button type="button" className="c-thumb" onClick={() => fileRef.current?.click()} title="Replace product photo"><img src={file.url} alt="Product" /></button>
-              ) : (
-                <button type="button" className="c-thumb add" onClick={() => fileRef.current?.click()} data-testid="add-product" title="Add product photo"><span>+</span><small>Product</small></button>
-              )}
-              {file && extras.map((x, i) => <span key={x.url} className="c-extra"><img src={x.url} alt={`Side ${i + 1}`} /><button type="button" onClick={() => setExtras((e) => e.filter((_, j) => j !== i))} aria-label="Remove">✕</button></span>)}
-              {file && extras.length < 3 && <button type="button" className="c-extra add" onClick={() => extraRef.current?.click()} title="Add a side or back photo for more accurate angles">+</button>}
-            </div>
-            <textarea data-testid="prompt" rows={2} value={prompt} maxLength={600} onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !busy && file) run(); }}
-              placeholder={file ? "Describe the shot, or leave empty for an AI-planned shoot" : "Describe your ad"} aria-label="Prompt" />
-            <button type="button" className="genbtn" data-testid="run" data-state={busy ? "busy" : "idle"} disabled={busy || !file} onClick={run} title="Ctrl + Enter">
-              {busy ? `${progress.total ? `${progress.done}/${progress.total}` : "…"}` : <>Generate</>}
-            </button>
-            <input ref={fileRef} type="file" data-testid="shoot-photo" accept={ACCEPT.join(",")} hidden onChange={(e) => pickMain(e.target.files)} />
-            <input ref={extraRef} type="file" data-testid="shoot-extra" multiple accept={ACCEPT.join(",")} hidden onChange={(e) => pickExtras(e.target.files)} />
-          </div>
-
-          <div className="c-chips">
-            <Chip pop={pop} onToggle={togglePop} id="cast" label="Model" value={<span className="cast-v" data-testid="castref">{isPerson(cast.cast) && opts.keepModel && (castBusy ? <i className="face busy" /> : castReady ? <img className="face" src={castRef.url} alt="Model reference" /> : null)}{castChip}</span>} wide>
-              <div className="cast2">
-                {CAST.map((c) => {
-                  const dis = c.id === "kid" && kidBlocked;
-                  return <button type="button" key={c.id} className={`castc ${cast.cast === c.id ? "on" : ""}`} disabled={dis} title={dis ? "Not available for this product type" : c.hint} onClick={() => pickCast(c.id)} data-testid={`cast-${c.id}`}><Glyph id={c.id} /><span>{c.label}</span></button>;
-                })}
-              </div>
-              {!["none", "hands"].includes(cast.cast) && (
-                <div className="pgrid">
-                  {castInfo?.ages?.length > 1 && <label>Age<select className="select" value={cast.age} onChange={(e) => setCast((o) => ({ ...o, age: e.target.value }))}>{castInfo.ages.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
-                  <label>Ethnicity<select className="select" value={cast.ethnicity} onChange={(e) => setCast((o) => ({ ...o, ethnicity: e.target.value }))}>{ETHNICITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-                  {cast.cast !== "kid" && <label>Look<select className="select" value={cast.look} onChange={(e) => setCast((o) => ({ ...o, look: e.target.value }))}>{MODEL_OPTIONS.look.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
-                  <label>Light<select className="select" value={cast.light} onChange={(e) => setCast((o) => ({ ...o, light: e.target.value }))}>{MODEL_OPTIONS.light.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-                </div>
-              )}
-              {isPerson(cast.cast) && (
-                <div className="castref">
-                  <label className="switch"><input type="checkbox" checked={opts.keepModel} onChange={(e) => setOpts((o) => ({ ...o, keepModel: e.target.checked }))} /><span className="knob" />Same face and body in every shot</label>
-                  {opts.keepModel && (
-                    <div className="castref-row">
-                      <div className="castref-img">{castBusy ? <span className="shimmer">Casting…</span> : castReady ? <img src={castRef.url} alt="Model reference" onClick={() => setLightbox({ url: castRef.url, title: "Model reference" })} /> : <span className="hint">Made on first run</span>}</div>
-                      <div className="castref-actions">
-                        <button type="button" className="tbtn" disabled={castBusy || busy} onClick={() => ensureCast(true).catch((e) => setError(e.message))} data-testid="new-face">{castRef ? "New face" : "Cast now"}</button>
-                        <button type="button" className="tbtn" onClick={() => ownRef.current?.click()}>Use my own photo</button>
-                        {castRef?.own && <button type="button" className="linkish small" onClick={() => setCastRef(null)}>Remove my photo</button>}
-                        <input ref={ownRef} type="file" accept={ACCEPT.join(",")} hidden onChange={(e) => useOwnModel(e.target.files)} />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </Chip>
-
-            <Chip pop={pop} onToggle={togglePop} id="scene" label="Scene" value={opts.oneSet ? "One set" : "Mixed"}>
-              <div className="opt-list" role="radiogroup" aria-label="Scene">
-                <button type="button" role="radio" aria-checked={!opts.oneSet} className={!opts.oneSet ? "on" : ""} data-testid="scene-mixed" onClick={choose(() => setOpts((o) => ({ ...o, oneSet: false })))}><b>Mixed shoot</b><small>Studio, lifestyle, model and UGC</small></button>
-                <button type="button" role="radio" aria-checked={opts.oneSet} className={opts.oneSet ? "on" : ""} data-testid="scene-set" onClick={choose(() => setOpts((o) => ({ ...o, oneSet: true })))}><b>One set</b><small>Same place, many camera angles</small></button>
-              </div>
-            </Chip>
-
-            <Chip pop={pop} onToggle={togglePop} id="aspect" label="Format" value={opts.aspect}>
-              <div className="chips2" role="radiogroup" aria-label="Aspect">
-                {Object.keys(ASPECTS).map((k) => { const [w, h] = ASPECT_BOX[k] || [16, 16]; return (
-                  <button type="button" key={k} role="radio" aria-checked={opts.aspect === k} className={`chip2 ar ${opts.aspect === k ? "on" : ""}`} data-testid={`aspect-${k}`} onClick={choose(() => setOpts((o) => ({ ...o, aspect: k })))}>
-                    <i style={{ width: w, height: h }} />{k}</button>); })}
-              </div>
-            </Chip>
-
-            <Chip pop={pop} onToggle={togglePop} id="count" label="Photos" value={opts.count}>
-              <div className="chips2" role="radiogroup" aria-label="Count">
-                {COUNTS.map((n) => <button type="button" key={n} role="radio" aria-checked={opts.count === n} className={`chip2 ${opts.count === n ? "on" : ""}`} data-testid={`count-${n}`} onClick={choose(() => setOpts((o) => ({ ...o, count: n })))}>{n}</button>)}
-              </div>
-            </Chip>
-
-            <Chip pop={pop} onToggle={togglePop} id="variants" label="Variants" value={opts.variants ? `+${opts.variants} each` : "None"}>
-              <div className="chips2" role="radiogroup" aria-label="Variants">
-                {VARIANTS.map((n) => <button type="button" key={n} role="radio" aria-checked={opts.variants === n} className={`chip2 ${opts.variants === n ? "on" : ""}`} data-testid={`variants-${n}`} onClick={choose(() => setOpts((o) => ({ ...o, variants: n })))}>{n ? `+${n}` : "None"}</button>)}
-              </div>
-              <p className="hint">Feed, story, crops, colour grades and headline versions of every AI photo. Free, made in your browser.</p>
-            </Chip>
-
-            <input ref={styleFile} type="file" accept="image/*" hidden data-testid="style-file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) loadStyle({ file: f }); }} />
-            <Chip pop={pop} onToggle={togglePop} id="style" label="Style" value={styleBusy ? "Reading…" : styleRef ? "Reference" : opts.template && !["auto", "none"].includes(opts.template) ? "Template" : opts.template === "none" ? "Off" : "Auto"} wide>
-              <div className="styleref">
-                <b className="styleref-h">Template</b>
-                <p className="hint">{profile ? `Ad templates for ${profile.category.replace("_", " ")}, based on the top ads on Pinterest. Auto mixes them across the shoot.` : "Templates fit your product after the first Generate. Auto picks them for you."}</p>
-                <div className="tpl-chips" role="radiogroup" aria-label="Template">
-                  {[{ id: "auto", name: "Auto" }, ...(TEMPLATES[profile?.category] || (profile ? TEMPLATES.other : [])), { id: "none", name: "No template" }].map((t) => (
-                    <button key={t.id} type="button" role="radio" aria-checked={(opts.template || "auto") === t.id} data-testid={`tpl-${t.id}`} className={`chip2 ${(opts.template || "auto") === t.id ? "on" : ""}`} onClick={() => setOpts((o) => ({ ...o, template: t.id }))}>
-                      {t.name}{t.kind ? <small> · {t.kind === "model" ? "model" : "product"}</small> : null}
-                    </button>
-                  ))}
-                </div>
-                <b className="styleref-h">Or copy a look you like</b>
-                <p className="hint">Paste a Pinterest pin or any ad you like. The AI copies its look (set, colours, light, pose, props) into new, original photos of your product. The reference picture itself is never reused.</p>
-                <div className="styleref-row">
-                  <input type="url" inputMode="url" placeholder="https://www.pinterest.com/pin/…" value={styleUrl} onChange={(e) => setStyleUrl(e.target.value)} data-testid="style-url" aria-label="Reference link" />
-                  <button type="button" className="chip2 on" disabled={!styleUrl.trim() || styleBusy} onClick={() => loadStyle({ url: styleUrl.trim() })} data-testid="style-use">Use link</button>
-                </div>
-                <button type="button" className="chip2" disabled={styleBusy} onClick={() => styleFile.current?.click()}>Upload a screenshot instead</button>
-                {styleRef && (
-                  <div className="styleref-card" data-testid="style-card">
-                    {styleRef.preview && <img src={styleRef.preview} alt="Style reference" />}
-                    <div>
-                      <b>{styleRef.style.mood || "Your reference"}</b>
-                      <small>{styleRef.style.summary || styleRef.style.background}</small>
-                      <span className="sw">{styleRef.style.palette.map((h) => <i key={h} style={{ background: h }} />)}</span>
-                      <button type="button" className="linkbtn" onClick={() => setStyleRef(null)}>Remove</button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </Chip>
-
-            <Chip pop={pop} onToggle={togglePop} id="engine" label="Engine" value={engInfo.label} wide>
-              <div className="engines" role="radiogroup" aria-label="Engine">
-                {ENGINES.map((e) => {
-                  const c = credits.ready ? credits.choice(e.value) : { available: true, note: "" };
-                  return (
-                    <button type="button" key={e.value} role="radio" aria-checked={opts.engine === e.value} disabled={!c.available} data-testid={`engine-${e.value}`}
-                      className={`eng ${opts.engine === e.value ? "on" : ""} ${c.available ? "" : "dead"}`} onClick={choose(() => setOpts((o) => ({ ...o, engine: e.value })))}>
-                      <span className="eng-main"><b>{e.label}</b>{e.tag && <span className="eng-tag">{e.tag}</span>}<small>{e.sub}</small></span>
-                      <span className="eng-side"><span className="eng-cost">{e.cost ? <><Bolt s={11} />{e.cost}</> : "own"}</span><small>{engineNote(c)}</small></span>
-                    </button>
-                  );
-                })}
-              </div>
-              {opts.engine === "puter" && (
-                <div className="pmodels" role="radiogroup" aria-label="Premium model">
-                  {eng_PUTER.map((m) => <button type="button" key={m.id} role="radio" aria-checked={opts.puterModel === m.id} className={`chip2 ${opts.puterModel === m.id ? "on" : ""}`} data-testid={`pmodel-${m.label.replace(/\W+/g, "-").toLowerCase()}`} onClick={() => setOpts((o) => ({ ...o, puterModel: m.id }))}>{m.label}</button>)}
-                  <p className="hint">Runs on the visitor's own free Puter account. A sign-in popup appears the first time. We never pay for it and neither do you while their free allowance lasts.</p>
-                </div>
-              )}
-                          <div className="brains" role="radiogroup" aria-label="AI brain">
-                <p className="brain-h"><b>AI brain</b><small>Writes the plan, headlines and video scripts</small></p>
-                {BRAINS.map((b) => (
-                  <button type="button" key={b.value} role="radio" aria-checked={brain === b.value} data-testid={`brain-${b.value}`}
-                    className={`brain ${brain === b.value ? "on" : ""}`} onClick={choose(() => setBrain(b.value))}>
-                    <b>{b.label}</b>{b.tag && <span className="eng-tag">{b.tag}</span>}<small>{b.sub}</small>
-                  </button>
-                ))}
-              </div>
-            </Chip>
-
-            <button type="button" className="chipbtn ghost" onClick={() => { setPop(null); setAdv(true); }} data-testid="open-settings"><span aria-hidden="true">⚙</span><b>More</b></button>
-
-            <span className="c-est" data-testid="plan">{totalOut} images · {opts.engine === "puter" ? "Your own account" : <><Bolt s={11} />≈ {estCost} of {u ? u.left : "…"}</>}</span>
-          </div>
-          {credits.userOut && opts.engine !== "puter" && <p className="gen-note">Credits used up. AI shots refill in {fmtIn(u.resetAt - Date.now())}; studio shots and ad variants still work.</p>}
-        </div>
-      </div>
+      </section>
 
       {/* ---------------- settings drawer ---------------- */}
       {adv && <div className="scrim" onClick={() => setAdv(false)} />}

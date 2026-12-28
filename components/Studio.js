@@ -1,4 +1,5 @@
 "use client";
+import { plain } from "@/lib/ui/plain";
 import { useEffect, useRef, useState } from "react";
 const savedBrain = () => { try { return localStorage.getItem("lumio.brain") || "auto"; } catch { return "auto"; } };
 import Segmented from "./Segmented";
@@ -56,6 +57,8 @@ export default function Studio() {
     try { setForm((f) => ({ ...f, accessCode: localStorage.getItem("ugc-access") || "" })); } catch {}
     refresh();
     // photos handed over from the Photoshoot page
+    // a product photo and a line about it, from the start page
+    if (new URLSearchParams(window.location.search).get("from") === "home") import("@/lib/engine/store").then((m) => m.takeHandoff("ad")).then((h) => { window.history.replaceState(null, "", "/video"); if (h?.files?.length) pick(h.files); if (h?.text) setForm((f) => ({ ...f, description: h.text })); }).catch(() => {});
     if (new URLSearchParams(window.location.search).get("from") === "photoshoot") import("@/lib/engine/store").then(async ({ takeHandoff }) => {
       const h = await takeHandoff();
       if (!h) return;
@@ -93,7 +96,7 @@ export default function Studio() {
         setView(a, { file: f, url: URL.createObjectURL(f), ai: true, model });
       } catch (e) {
         setViewMsg(e.code === "quota" ? "Free AI image allowance for today is used up. Upload real photos instead, or try tomorrow." :
-          e.code === "not_configured" ? "AI angles are not available right now. You can still upload real photos of each side." : `Could not generate ${a}: ${e.message}`);
+          e.code === "not_configured" ? "AI angles are not available right now. You can still upload real photos of each side." : `The ${a} side did not come through. ${plain(e)}`);
         setViewBusy((b) => ({ ...b, [a]: false }));
         break;
       }
@@ -160,7 +163,7 @@ export default function Studio() {
           model: f.model, mode: out.mode, format: frame.format, selected: true }]);
       } catch (e) {
         setFrameMsg((e.code === "quota" ? "Today's free AI image allowance is used up. The images made so far are kept below." :
-          e.code === "not_configured" ? "Image frames are not available right now." : e.message));
+          e.code === "not_configured" ? "Image frames are not available right now." : plain(e)));
         break;
       }
     }
@@ -218,7 +221,7 @@ export default function Studio() {
         setPreview({ busy: true, msg: "" });
         const r = await fetch("/api/voice", { method: "POST", headers: { "Content-Type": "application/json", ...(form.accessCode ? { "x-access-code": form.accessCode } : {}) },
           body: JSON.stringify({ lines: [PREVIEW_TEXT[opts.lang]], lang: opts.lang, voice: opts.voice, tone: opts.tone }) });
-        if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.code === "quota" ? "Today's free voice limit is used up." : j.code === "not_configured" ? "AI voice is not configured on this server." : j.error || `HTTP ${r.status}`); }
+        if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.code === "quota" ? "Today's free voice limit is used up." : j.code === "not_configured" ? "The AI voice is not available right now." : j.error || `HTTP ${r.status}`); }
         url = URL.createObjectURL(await r.blob());
         previewCache.current.set(key, url);
       }
@@ -261,8 +264,8 @@ export default function Studio() {
       try { const { saveAd } = await import("@/lib/engine/store"); await saveAd(record); refresh(); } catch {}
       if (typeof window !== "undefined") window.__lastAd = { meta: out.meta, qa: out.qa, size: out.blob.size };
     } catch (err) {
-      setEvents((p) => [...p, { status: "failed", message: err.message || String(err), at: Date.now() }]);
-      setError(err.message || String(err));
+      setEvents((p) => [...p, { status: "failed", message: plain(err), at: Date.now() }]);
+      setError(plain(err));
       if (typeof window !== "undefined") window.__lastError = err.message || String(err);
     } finally {
       setBusy(false);
@@ -279,35 +282,62 @@ export default function Studio() {
   const idx = STATUS_ORDER.indexOf(current);
   const fileName = (r) => `${r.name.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_") || "ad"}_${r.aspect.replace(":", "x")}_${r.duration}s_${r.lang}.mp4`;
 
+  const [view, setView2] = useState("video"); useEffect(() => { if (busy) setView2("video"); }, [busy]); const voiceLine = opts.voiceMode === "ai" ? opts.voice : opts.voiceMode === "upload" ? "Your recording" : "No voice";
   return (
-    <main className="page">
-      <div className="page-head">
-        <div><h1>Video ads</h1><p className="sub">Your real product, a 5 to 10 second ad, rendered to MP4 right here in your browser.</p></div>
-      </div>
-      {fromShoot > 0 && (
-        <div className="handoff" data-testid="handoff">
-          <div><b>{selectedImgs.length} photos from your photoshoot are ready.</b>
-            <div className="hint">Pick language, length, format and voice on the left (or keep the defaults), then make the video. It renders in this tab in about a minute.</div></div>
-          <button type="button" className="tbtn primary" data-testid="handoff-make" disabled={busy || !selectedImgs.length} onClick={() => generate(null, selectedImgs)}>{busy ? "Making video…" : "Make video ad"}</button>
-        </div>
-      )}
-      <div className="grid-studio">
-        <form className="card" onSubmit={generate}>
-          <h2>New ad</h2>
-          {error && <div className="error-box">{error}</div>}
-          <div className="field">
-            <label>Product photo</label>
-            <div className={`drop ${over ? "over" : ""}`} onClick={() => fileRef.current?.click()}
-              onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-              onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files); }}>
-              <strong>Drop a product photo</strong> or click to browse
-              <div className="hint">JPG, PNG or WebP. Plain backgrounds cut out best. Transparent PNGs skip background removal.</div>
-              {files.length > 0 && <div className="thumbs">{files.map((f) => <img key={f.url} src={f.url} alt="" />)}</div>}
-            </div>
+    <main className="wk va" data-testid="video-ads">
+      <form className="wk-side" onSubmit={generate} aria-label="Video ad settings">
+        <div className="wk-scroll">
+          <h1>Video ad</h1>
+          <section className="wk-s"><h2>Product</h2>
+            <button type="button" className={`wk-drop ${over ? "over" : ""} ${files.length ? "has" : ""}`} onClick={() => fileRef.current?.click()} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files); }}>
+              {files.length > 0 ? <><span className="thumbs">{files.map((f) => <img key={f.url} src={f.url} alt="" />)}</span><span>Replace the photo</span></> : <><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></i><b>Add a product photo</b><span>A plain background cuts out best</span></>}
+            </button>
             <input ref={fileRef} data-testid="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => pick(e.target.files)} />
+            <div className="field"><label htmlFor="name">Name</label><input id="name" className="input" maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="LUMA Glow Serum" /></div>
+            <div className="field"><label htmlFor="description">What it does</label><textarea id="description" className="wk-text" rows={3} maxLength={1200} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Main benefits and who it is for. The ad only claims what you write here." /></div>
+          </section>
+          <section className="wk-s"><h2>Format</h2><Segmented name="Format" options={ASPECTS} value={opts.aspect} onChange={set("aspect")} /></section>
+          <section className="wk-s"><h2>Length</h2><Segmented name="Duration" options={DURATIONS.map((d) => ({ value: d, label: `${d} s` }))} value={opts.duration} onChange={set("duration")} /></section>
+          <section className="wk-s"><h2>Language</h2><Segmented name="Language" options={LANGUAGES} value={opts.lang} onChange={set("lang")} /></section>
+          <section className="wk-s wk-rows">
+            <Fold name="Voice and music" value={`${voiceLine}${opts.music === "on" ? ", soft music" : ""}`} id="voice">
+          <div className="field"><label>Voiceover</label><Segmented name="Voice" options={VOICE_MODES} value={opts.voiceMode} onChange={set("voiceMode")} />
+            <span className="hint">{VOICE_MODES.find((v) => v.value === opts.voiceMode)?.hint}{opts.voiceMode === "ai" && status && !status.voice.gemini ? " (not configured on this server: will fall back to no voice)" : ""}</span></div>
+          {opts.voiceMode === "ai" && (
+            <>
+              <div className="field"><label htmlFor="voice">Voice</label>
+                <div className="voice-row">
+                  <select id="voice" className="select" value={opts.voice} onChange={(e) => set("voice")(e.target.value)}>
+                    <optgroup label="Female">{VOICES.filter((v) => v.gender === "F").map((v) => <option key={v.id} value={v.id}>{v.id} · {v.style}</option>)}</optgroup>
+                    <optgroup label="Male">{VOICES.filter((v) => v.gender === "M").map((v) => <option key={v.id} value={v.id}>{v.id} · {v.style}</option>)}</optgroup>
+                  </select>
+                  <button type="button" className="btn" onClick={playPreview} disabled={preview.busy}>{preview.busy ? "…" : "▶ Preview"}</button>
+                </div>
+                <span className="hint">{preview.msg || "Preview uses 1 of the free daily voice requests (heard once, then replayed for free)."}</span>
+              </div>
+              <div className="field"><label>Tone</label><Segmented name="Tone" options={TONE_OPTIONS} value={opts.tone} onChange={set("tone")} /></div>
+            </>
+          )}
+          <div className="field"><label>Background music</label><Segmented name="Music" options={[{ value: "on", label: "Soft music" }, { value: "off", label: "Off" }]} value={opts.music} onChange={set("music")} /></div>
+          {opts.voiceMode === "upload" && (
+            <div className="field"><label>Your voiceover</label>
+              <input ref={voiceRef} data-testid="voice" type="file" accept="audio/*" className="input" onChange={(e) => setVoiceFile(e.target.files[0] || null)} />
+              <span className="hint">Read the script lines with a short pause between them. Any phone recording works.</span></div>
+          )}
+            </Fold>
+            <Fold name="Words on screen" value={opts.textStyle === "editorial" ? "Editorial" : "Bold captions"} id="words">
+          <div className="field"><label>Text style</label><Segmented name="Text style" options={[{ value: "editorial", label: "Editorial" }, { value: "bold", label: "Bold captions" }]} value={opts.textStyle} onChange={set("textStyle")} />
+            <span className="hint">{opts.textStyle === "editorial" ? "Small brand line, one serif headline, light captions, thin CTA. Premium brand look." : "Big outlined captions and a solid CTA button. Classic UGC look."}</span></div>
+          <div className="row2">
+            <div className="field"><label htmlFor="angle">Angle</label>
+              <select id="angle" className="select" value={opts.angle} onChange={(e) => set("angle")(e.target.value)}>
+                {ANGLES.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+              </select></div>
+            <div className="field"><label htmlFor="cta">CTA (optional)</label>
+              <input id="cta" className="input" maxLength={60} value={form.cta} onChange={(e) => setForm({ ...form, cta: e.target.value })} placeholder="Shop now" /></div>
           </div>
-          <div className="field">
-            <label>More angles (optional)</label>
+            </Fold>
+            <Fold name="Other sides of the product" value={Object.keys(views).length ? `${Object.keys(views).length} added` : "None"} id="angles"><div className="field">
             <span className="hint">Add real photos of other sides, or let AI create them from your front photo. The ad will turn the product side to side and from bottom to top.</span>
             <div className="angles">
               {ANGLE_LIST.map((a) => {
@@ -330,62 +360,71 @@ export default function Studio() {
             {status?.views?.cloudflare && <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => aiViews(ANGLE_LIST.filter((a) => !views[a.id]).map((a) => a.id))}>Create all missing angles with AI</button>}
             {Object.values(views).some((v) => v.ai) && <span className="hint">AI angles are guesses for the sides it cannot see (especially the back). Check them and remove any that do not match your product.</span>}
             {viewMsg && <span className="hint" style={{ color: "var(--err)" }}>{viewMsg}</span>}
-          </div>
-          <div className="field"><label htmlFor="name">Product name</label>
-            <input id="name" className="input" maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. LUMA Glow Serum" /></div>
-          <div className="field"><label htmlFor="description">What it does</label>
-            <textarea id="description" className="textarea" maxLength={1200} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}
-              placeholder="Key benefits and who it is for. The script only claims what you write here." /></div>
-          <div className="field"><label>Language</label><Segmented name="Language" options={LANGUAGES} value={opts.lang} onChange={set("lang")} /></div>
-          <div className="row2">
-            <div className="field"><label>Duration</label><Segmented name="Duration" options={DURATIONS.map((d) => ({ value: d, label: `${d}s` }))} value={opts.duration} onChange={set("duration")} /></div>
-            <div className="field"><label>Format</label><Segmented name="Format" options={ASPECTS} value={opts.aspect} onChange={set("aspect")} /></div>
-          </div>
-          <div className="field"><label>Voiceover</label><Segmented name="Voice" options={VOICE_MODES} value={opts.voiceMode} onChange={set("voiceMode")} />
-            <span className="hint">{VOICE_MODES.find((v) => v.value === opts.voiceMode)?.hint}{opts.voiceMode === "ai" && status && !status.voice.gemini ? " (not configured on this server: will fall back to no voice)" : ""}</span></div>
-          {opts.voiceMode === "ai" && (
-            <>
-              <div className="field"><label htmlFor="voice">Voice</label>
-                <div className="voice-row">
-                  <select id="voice" className="select" value={opts.voice} onChange={(e) => set("voice")(e.target.value)}>
-                    <optgroup label="Female">{VOICES.filter((v) => v.gender === "F").map((v) => <option key={v.id} value={v.id}>{v.id} · {v.style}</option>)}</optgroup>
-                    <optgroup label="Male">{VOICES.filter((v) => v.gender === "M").map((v) => <option key={v.id} value={v.id}>{v.id} · {v.style}</option>)}</optgroup>
-                  </select>
-                  <button type="button" className="btn" onClick={playPreview} disabled={preview.busy}>{preview.busy ? "…" : "▶ Preview"}</button>
-                </div>
-                <span className="hint">{preview.msg || "Preview uses 1 of the free daily voice requests (heard once, then replayed for free)."}</span>
-              </div>
-              <div className="field"><label>Tone</label><Segmented name="Tone" options={TONE_OPTIONS} value={opts.tone} onChange={set("tone")} /></div>
-            </>
-          )}
-          <div className="field"><label>Text style</label><Segmented name="Text style" options={[{ value: "editorial", label: "Editorial" }, { value: "bold", label: "Bold captions" }]} value={opts.textStyle} onChange={set("textStyle")} />
-            <span className="hint">{opts.textStyle === "editorial" ? "Small brand line, one serif headline, light captions, thin CTA. Premium brand look." : "Big outlined captions and a solid CTA button. Classic UGC look."}</span></div>
-          <div className="field"><label>Background music</label><Segmented name="Music" options={[{ value: "on", label: "Soft music" }, { value: "off", label: "Off" }]} value={opts.music} onChange={set("music")} /></div>
-          {opts.voiceMode === "upload" && (
-            <div className="field"><label>Your voiceover</label>
-              <input ref={voiceRef} data-testid="voice" type="file" accept="audio/*" className="input" onChange={(e) => setVoiceFile(e.target.files[0] || null)} />
-              <span className="hint">Read the script lines with a short pause between them. Any phone recording works.</span></div>
-          )}
-          <div className="row2">
-            <div className="field"><label htmlFor="angle">Angle</label>
-              <select id="angle" className="select" value={opts.angle} onChange={(e) => set("angle")(e.target.value)}>
-                {ANGLES.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
-              </select></div>
-            <div className="field"><label htmlFor="cta">CTA (optional)</label>
-              <input id="cta" className="input" maxLength={60} value={form.cta} onChange={(e) => setForm({ ...form, cta: e.target.value })} placeholder="Shop now" /></div>
-          </div>
+            </div></Fold>
+          </section>
           {status?.accessCodeRequired && <div className="field"><label htmlFor="code">Access code</label>
             <input id="code" className="input" type="password" value={form.accessCode} onChange={(e) => setForm({ ...form, accessCode: e.target.value })} /></div>}
           {sceneBg && <div className="field"><label>Video background</label>
             <div className="voice-row"><span className="hint">“{sceneBg.name}” frame scene (your real product moves on top)</span><button type="button" className="mini" onClick={() => setSceneBg(null)}>Remove</button></div></div>}
-          <button className="btn btn-primary" disabled={busy}>{busy ? "Generating…" : "Generate ad"}</button>
-          <p className="hint" style={{ marginTop: 8 }}>Keep this tab open while the ad renders (about a minute).</p>
-        </form>
+        </div>
+        <div className="wk-end">
+          {error && <div className="toast2" role="alert">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss">✕</button></div>}
+          <button className="btn-go" disabled={busy} data-testid="make-ad">{busy ? STATUS_LABELS[current] || "Making your ad" : "Make the ad"}</button>
+          <p className="wk-cost">{busy ? "Keep this tab open" : "Takes about a minute"}</p>
+        </div>
+      </form>
 
-        <section>
-          <div className="card" data-testid="frames">
-            <h2>Photo ads: create an image set</h2>
-            <p className="hint" style={{ marginTop: -8, marginBottom: 12 }}>Uses the product photo and name from the left. Create up to 12 images, select the ones you like, then turn them into a video ad.</p>
+      <section className="wk-main">
+        <div className="ws-bar"><div className="tabs" role="tablist"><button type="button" role="tab" aria-selected={view === "video"} className={view === "video" ? "on" : ""} onClick={() => setView2("video")} data-testid="va-video">Video</button><button type="button" role="tab" aria-selected={view === "photos"} className={view === "photos" ? "on" : ""} onClick={() => setView2("photos")} data-testid="va-photos">Photos for the ad{frameImgs.length > 0 && <span>{selectedImgs.length}</span>}</button></div>
+          </div>
+        <div className="cscroll">
+        <div hidden={view !== "video"}>
+          {fromShoot > 0 && !result && !busy && (
+            <div className="handoff" data-testid="handoff"><div><b>{selectedImgs.length} photos from your photoshoot are ready.</b><div className="hint">Choose the language, length and voice on the left, or go straight ahead.</div></div>
+              <button type="button" className="tbtn primary" data-testid="handoff-make" disabled={busy || !selectedImgs.length} onClick={() => generate(null, selectedImgs)}>Make the ad</button></div>
+          )}
+          <div className="va-stage" data-testid={result ? "result" : undefined}>
+            <div className="va-frame" style={{ aspectRatio: (result?.aspect || opts.aspect).replace(":", "/") }} data-ar={result?.aspect || opts.aspect}>
+              {result && !busy ? <video src={result.url} controls playsInline autoPlay muted loop /> : files[0] ? <><img src={files[0].url} alt="" />{busy ? <i className="va-sweep" /> : <span>{form.name || "Your product"}</span>}</> : <><video className="va-demo" src="/app/ad.mp4" muted loop autoPlay playsInline aria-hidden="true" /><button type="button" onClick={() => fileRef.current?.click()}><b>Your product goes here</b><small>{opts.aspect}, {opts.duration} seconds</small></button></>}
+            </div>
+            {(busy || (events.length > 0 && !result)) && <div className="va-steps"><h2>{busy ? "Making your ad" : "It stopped here"}</h2>
+                <ul className="steps">
+                  {STATUS_ORDER.map((s, i) => {
+                    const failed = current === "failed" && s === [...reached].filter((x) => x !== "failed").pop();
+                    const cls = failed ? "failed" : current === s && busy ? "current" : reached.has(s) || i < idx || current === "completed" ? "done" : "";
+                    return <li key={s} className={cls}><span className="tick">{cls === "done" ? "✓" : cls === "failed" ? "!" : ""}</span>{STATUS_LABELS[s]}</li>;
+                  })}
+                </ul>
+              <details><summary>Activity</summary><div className="log" data-testid="log">{events.map((e, i) => <div key={i}><time>{fmt(e.at)}</time><span>{e.message}</span></div>)}</div></details></div>}
+            {result && !busy && <div className="va-out"><h2>{result.name || "Your ad"}</h2><p>{result.meta.export_resolution}, {result.meta.duration_s.toFixed(0)} seconds, {mb(result.meta.size_bytes)}. {result.qa.passed ? "Every check passed." : "Some checks did not pass, see the details."}</p>
+              <a className="btn-go" href={result.url} download={fileName(result)} data-testid="va-download">Download MP4</a>
+              <details><summary>Details and checks</summary>
+                  <dl className="kv">
+                    <dt>Export</dt><dd>{result.meta.export_resolution} · {result.meta.fps}fps · H.264 · {result.meta.audio_codec?.toUpperCase() || "no audio"}</dd>
+                    <dt>Duration</dt><dd>{result.meta.duration_s.toFixed(2)}s · {mb(result.meta.size_bytes)}</dd>
+                    <dt>Script</dt><dd className="mono">{result.meta.script_source}</dd>
+                    <dt>Voice</dt><dd className="mono">{result.meta.voice}{result.meta.voice_speed > 1 ? ` @ ${result.meta.voice_speed}x` : ""}</dd>
+                    <dt>Visuals</dt><dd>Real product cutout{result.meta.views?.length ? ` + angles: ${result.meta.views.join(", ")}` : ""} · {result.meta.backgrounds[0]} backgrounds</dd>
+                    <dt>Made in</dt><dd>{result.meta.total_s}s</dd>
+                    <dt>QA</dt><dd className={result.qa.passed ? "ok" : "bad"}>{result.qa.passed ? "All checks passed" : "Some checks failed"}</dd>
+                  </dl>
+                  {result.meta.audio_codec === "opus" && <p className="hint" style={{ marginTop: 10 }}>This browser can only encode Opus audio. For best compatibility with Instagram and TikTok, make ads in Chrome or Edge on Windows or Mac (AAC audio).</p>}
+                  <h2 style={{ marginTop: 18 }}>Scenes</h2>
+                  <table className="tbl"><tbody>
+                    {result.scenes.map((s, i) => <tr key={i}><td className="mono">{s.start.toFixed(1)}–{s.end.toFixed(1)}s</td><td>{s.purpose}</td><td className={result.lang === "ur" ? "rtl" : ""}>{s.voice}</td></tr>)}
+                  </tbody></table>
+                  <h2 style={{ marginTop: 18 }}>Quality checks</h2>
+                  <table className="tbl"><tbody>
+                    {result.qa.checks.map((c) => <tr key={c.check}><td className={c.ok ? "ok" : "bad"}>{c.ok ? "Pass" : "Fail"}</td><td>{c.check.replaceAll("_", " ")}</td>
+                      <td className="hint mono">{typeof c.detail === "string" ? c.detail : `${c.detail.length} scenes checked`}</td></tr>)}
+                  </tbody></table>
+              </details></div>}
+          </div>
+          {history.length > 0 && <div className="va-past"><h2>Your ads</h2><div className="lb-grid">{history.map((a) => (
+            <article key={a.id} className="lb"><div className="lb-pic"><img src={URL.createObjectURL(a.poster)} alt="" /><div className="lb-do"><a href={URL.createObjectURL(a.blob)} download={fileName(a)} aria-label={`Download ${a.name}`}><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg></a><button type="button" onClick={() => remove(a.id)} aria-label={`Delete ${a.name}`}><svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></svg></button></div></div><b>{a.name}</b><small>{a.aspect} · {a.duration} s · {a.lang.toUpperCase()}</small></article>))}</div></div>}
+        </div>
+        <div hidden={view !== "photos"} className="va-set" data-testid="frames">
+          <h2>Make a set of photos, then turn the best into the ad</h2>
             <div className="field"><label>Style</label>
               <Segmented name="Pack" options={[{ value: "studio", label: "Studio (brand campaign)" }, { value: "classic", label: "Classic scenes" }]} value={frame.pack} onChange={(v) => setFrame((x) => ({ ...x, pack: v }))} />
               <span className="hint">{frame.pack === "studio" ? "One bold color backdrop, hands or a cropped model holding your product, hard flash light. Works for any product." : "Lifestyle sets: podium, splash, flowers, neon and more."}</span></div>
@@ -494,79 +533,14 @@ export default function Studio() {
                 <p className="hint">The video uses the language, duration, format, voice and music from the left panel.</p>
               </>
             )}
-          </div>
-
-          {(busy || events.length > 0) && (
-            <div className="two-col">
-              <div className="card">
-                <h2>Progress</h2>
-                <ul className="steps">
-                  {STATUS_ORDER.map((s, i) => {
-                    const failed = current === "failed" && s === [...reached].filter((x) => x !== "failed").pop();
-                    const cls = failed ? "failed" : current === s && busy ? "current" : reached.has(s) || i < idx || current === "completed" ? "done" : "";
-                    return <li key={s} className={cls}><span className="tick">{cls === "done" ? "✓" : cls === "failed" ? "!" : ""}</span>{STATUS_LABELS[s]}</li>;
-                  })}
-                </ul>
-              </div>
-              <div className="card"><h2>Activity</h2>
-                <div className="log" data-testid="log">{events.map((e, i) => <div key={i}><time>{fmt(e.at)}</time><span>{e.message}</span></div>)}</div>
-              </div>
-            </div>
-          )}
-
-          {result && (
-            <div className="card" data-testid="result">
-              <div className="grid-detail">
-                <div>
-                  <div className="player"><video src={result.url} controls playsInline autoPlay muted loop /></div>
-                  <div className="actions"><a className="btn btn-accent" href={result.url} download={fileName(result)}>Download MP4</a></div>
-                </div>
-                <div>
-                  <h2>Output</h2>
-                  <dl className="kv">
-                    <dt>Export</dt><dd>{result.meta.export_resolution} · {result.meta.fps}fps · H.264 · {result.meta.audio_codec?.toUpperCase() || "no audio"}</dd>
-                    <dt>Duration</dt><dd>{result.meta.duration_s.toFixed(2)}s · {mb(result.meta.size_bytes)}</dd>
-                    <dt>Script</dt><dd className="mono">{result.meta.script_source}</dd>
-                    <dt>Voice</dt><dd className="mono">{result.meta.voice}{result.meta.voice_speed > 1 ? ` @ ${result.meta.voice_speed}x` : ""}</dd>
-                    <dt>Visuals</dt><dd>Real product cutout{result.meta.views?.length ? ` + angles: ${result.meta.views.join(", ")}` : ""} · {result.meta.backgrounds[0]} backgrounds</dd>
-                    <dt>Made in</dt><dd>{result.meta.total_s}s</dd>
-                    <dt>QA</dt><dd className={result.qa.passed ? "ok" : "bad"}>{result.qa.passed ? "All checks passed" : "Some checks failed"}</dd>
-                  </dl>
-                  {result.meta.audio_codec === "opus" && <p className="hint" style={{ marginTop: 10 }}>This browser can only encode Opus audio. For best compatibility with Instagram and TikTok, make ads in Chrome or Edge on Windows or Mac (AAC audio).</p>}
-                  <h2 style={{ marginTop: 18 }}>Scenes</h2>
-                  <table className="tbl"><tbody>
-                    {result.scenes.map((s, i) => <tr key={i}><td className="mono">{s.start.toFixed(1)}–{s.end.toFixed(1)}s</td><td>{s.purpose}</td><td className={result.lang === "ur" ? "rtl" : ""}>{s.voice}</td></tr>)}
-                  </tbody></table>
-                  <h2 style={{ marginTop: 18 }}>Quality checks</h2>
-                  <table className="tbl"><tbody>
-                    {result.qa.checks.map((c) => <tr key={c.check}><td className={c.ok ? "ok" : "bad"}>{c.ok ? "Pass" : "Fail"}</td><td>{c.check.replaceAll("_", " ")}</td>
-                      <td className="hint mono">{typeof c.detail === "string" ? c.detail : `${c.detail.length} scenes checked`}</td></tr>)}
-                  </tbody></table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <h2 style={{ marginTop: 24 }}>Your ads (saved in this browser)</h2>
-          {history.length === 0 ? <div className="empty">No ads yet. Upload a product photo to make your first ad.</div> : (
-            <div className="ads-grid">
-              {history.map((a) => (
-                <div key={a.id} className="ad-card">
-                  <div className="ad-thumb" style={{ aspectRatio: a.aspect.replace(":", "/") }}><img src={URL.createObjectURL(a.poster)} alt="" /></div>
-                  <div className="ad-meta">
-                    <div className="ad-title">{a.name}</div>
-                    <div className="chips"><span className="chip">{a.aspect}</span><span className="chip">{a.duration}s</span><span className="chip">{a.lang.toUpperCase()}</span></div>
-                    <div className="actions" style={{ marginTop: 8 }}>
-                      <a className="btn" href={URL.createObjectURL(a.blob)} download={fileName(a)}>Download</a>
-                      <button className="btn" onClick={() => remove(a.id)}>Delete</button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+        </div>
+        </div>
+      </section>
     </main>
   );
+}
+
+// a setting that stays closed and says its value, until somebody wants to change it
+function Fold({ name, value, id, children }) {
+  return <details className="fold" data-testid={`fold-${id}`}><summary><span>{name}</span><b>{value}</b></summary><div>{children}</div></details>;
 }

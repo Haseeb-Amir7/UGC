@@ -1,7 +1,9 @@
 "use client";
 import { usePathname } from "next/navigation";
 import SiteNav, { Dock } from "@/components/SiteNav";
+import Side from "@/components/app/Side";
 import Tilt from "@/components/fx/Tilt";
+import { SITE } from "@/lib/ui/nav";
 import { useEffect, useRef, useState } from "react";
 import { smooth } from "@/lib/ui/clock";
 import { installFetchWatcher, refreshCredits, useCredits, view, fmtIn, fmtAt } from "@/lib/engine/credits";
@@ -72,10 +74,15 @@ export default function AppShell({ children }) {
     </div>
   );
   if (path === "/") return <><SiteNav home /><Tilt />{children}<Dock home /></>;
+  const site = SITE.includes(path);
+  if (site) return <div className="shell"><SiteNav /><Tilt /><div className="shell-body" key={path}>{children}</div><Dock /></div>;
   return (
-    <div className="shell">
-      <SiteNav credits={credits} />
-      <Tilt /><div className="shell-body" key={path}>{children}</div>
+    <div className="shell app">
+      <Side credits={credits} />
+      <div className="app-main">
+        <SiteNav credits={<span className="nv-left"><Ring pct={u ? u.left / u.limit : 1} /><b>{u ? u.left : "…"}</b></span>} />
+        <Tilt /><div className="shell-body" key={path}>{children}</div>
+      </div>
       <Dock />
     </div>
   );
