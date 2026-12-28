@@ -14,12 +14,27 @@ void main(){ if(uK==1){ vec4 t=texture(uW,v); float a=t.a*uO; o=vec4(t.rgb*a,a);
  vec2 p=(v-.5)*uS, k=abs(p)-(uS*.5-uR); float d=length(max(k,0.))+min(max(k.x,k.y),0.)-uR, aa=max(fwidth(d),1e-4), a=(1.-smoothstep(-aa,aa*.2,d))*uO; if(a<.004) discard;
  vec3 c=texture(uW,uU.xy+v*uU.zw).rgb; float l=dot(c,vec3(.3,.59,.11)); vec3 raw=mix(vec3(l),c,.62)*.88+.035, fin=mix(vec3(l),c,1.12); fin=mix(fin,fin*fin*(3.-2.*fin),.35); c=mix(raw,fin,.35+.65*uG);
  c*=uB*mix(1.,.36+.74*smoothstep(-1.05,.55,z),uD); o=vec4(c*a,a); }`;
+// Cinematic room behind the clips: a soft key light that follows the cursor, faint volumetric streaks,
+// depth haze, a sparing lime rim low-left, film grain and a vignette. Drawn once a frame as a full-screen pass.
+const BGVS = "void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2), float(gl_VertexID&2)); gl_Position=vec4(p*2.-1.,0.,1.); }";
+const BGFS = `uniform vec2 uRes, uMouse; uniform float uT, uCome, uFade; out vec4 o;
+float h21(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
+void main(){ vec2 uv=gl_FragCoord.xy/uRes; vec2 p=uv-.5; p.x*=uRes.x/uRes.y;
+ vec2 key=vec2(.30+uMouse.x*.26+sin(uT*.15)*.03, .60+uMouse.y*.16+cos(uT*.11)*.02);
+ float kd=length(p-key); vec3 light=vec3(.20,.20,.185)*exp(-kd*kd*2.4);
+ vec2 dir=normalize(p-key+1e-4); float ray=0.; for(int i=1;i<=5;i++){ vec2 sp=p-dir*float(i)*.11; ray+=exp(-dot(sp-key,sp-key)*3.2); }
+ light+=vec3(.12,.12,.11)*ray*.05;
+ light+=vec3(.42,.52,.08)*exp(-length(p-vec2(-.62,-.46))*3.3)*.10;
+ light+=max(0.,h21(uv*uRes*.5+fract(uT)*vec2(91.7,73.3))-.5)*.03;
+ light*=.4+.6*uCome;
+ float vig=smoothstep(.52,1.16,length(p*vec2(.92,1.06)))*.5;
+ float f=uFade; o=vec4(max(light,0.)*f, vig*f); }`;
 export const load = () => (load.p ||= new Promise((ok) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = () => ok(null); i.src = "/home/screen.webp"; }));
 
 export default function Screen({ prog, slots, seen, pad }) { // slots() -> [{ x, y, w, h, shot }] in the pinned screen
   const ref = useRef(null);
   useEffect(() => {
-    const cv = ref.current, el = cv.parentElement, S = createStage(cv, { max: 1.6 }); if (!S) { el.dataset.fallback = "1"; return; } const G = S.gl, P = program(G, VS, FS), vao = G.createVertexArray(), vb = G.createBuffer(), small = S.small, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches; let alive = true;
+    const cv = ref.current, el = cv.parentElement, S = createStage(cv, { max: 1.6 }); if (!S) { el.dataset.fallback = "1"; return; } const G = S.gl, P = program(G, VS, FS), BG = program(G, BGVS, BGFS), bgvao = G.createVertexArray(), vao = G.createVertexArray(), vb = G.createBuffer(), small = S.small, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches; let alive = true;
     G.bindVertexArray(vao); G.bindBuffer(G.ARRAY_BUFFER, vb); G.bufferData(G.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), G.STATIC_DRAW); const loc = P.a("q"); G.enableVertexAttribArray(loc); G.vertexAttribPointer(loc, 2, G.FLOAT, false, 0, 0); G.bindVertexArray(null);
     const tex = [], put = (i, src) => { G.activeTexture(G.TEXTURE0); if (!tex[i]) { tex[i] = S.texture(src, { mip: false }); return; } G.bindTexture(G.TEXTURE_2D, tex[i]); G.texSubImage2D(G.TEXTURE_2D, 0, 0, 0, G.RGBA, G.UNSIGNED_BYTE, src); }, first = [], words = [], vid = [], fresh = []; let ready = false, born = 0, slotsNow = [];
     load().then(async (img) => {
@@ -52,9 +67,11 @@ export default function Screen({ prog, slots, seen, pad }) { // slots() -> [{ x,
         ts.forEach((s, m) => { const k = ease(clamp((sp - 0.05 - order * 0.16 - (m / ts.length) * 0.1) / 0.58)), sw = Math.sin(k * Math.PI), tx = s.x + s.w / 2 - W / 2, ty = H / 2 - s.y - s.h / 2, ww = mix(w, s.w, k), hh = mix(h, s.h, k); if (m && k <= 0) return; list.push({ ...base, x: mix(x, tx, k), y: mix(cy, ty, k) + sw * H * 0.07, z: mix(z, 0, k) + sw * 90 + m * 0.4, yaw: -a * (1 - k) + sw * 0.5 * (i % 2 ? 1 : -1), w: ww, h: hh, light: mix(light, 1, k), g: mix(op, 0, k), r: 7 * k, op: 1 - clamp((sp - 0.95) / 0.05), uv: cover(0, 1, 1, ww / hh), deep: 1 - k, late: k }); });
         const wo = op * (1 - seg(sp, 0.03, 0.12)); if (wo > 0.02 && words[c]) list.push({ ...base, word: c, o: wo });
       }
-      box = { w, list: hits }; list.sort((p, q) => (p.word != null) - (q.word != null) || p.z - q.z); S.clear(); G.disable(G.DEPTH_TEST); G.useProgram(P.p); G.bindVertexArray(vao); G.activeTexture(G.TEXTURE0); G.uniform1i(P.u("uW"), 0);
+      box = { w, list: hits }; list.sort((p, q) => (p.word != null) - (q.word != null) || p.z - q.z); S.clear(); G.disable(G.DEPTH_TEST);
+      G.useProgram(P.p); G.bindVertexArray(vao); G.activeTexture(G.TEXTURE0); G.uniform1i(P.u("uW"), 0);
       for (const p of list) { const isW = p.word != null, pw = isW ? p.w * (small ? 1 : 0.98) : p.w, ph = isW ? (pw * 320) / 768 : p.h, zoom = 1 + 0.05 * p.g + (isW ? 0.35 * (1 - ease(clamp(p.o * 1.25))) : 0); let m = M4.mul(M4.move(p.x, p.y, p.z), M4.ry(p.yaw)); if (isW) m = M4.mul(m, M4.move(0, -p.h * (small ? 0.12 : 0.13), 64)); m = M4.mul(m, M4.scale(isW ? pw * zoom : pw, isW ? ph * zoom : ph, 1)); G.uniformMatrix4fv(P.u("uM"), false, M4.mul(view, m)); G.uniform1i(P.u("uK"), isW ? 1 : 0); G.uniform2f(P.u("uZ"), p.z0, p.z1);
         if (isW) { G.bindTexture(G.TEXTURE_2D, words[p.word]); G.uniform1f(P.u("uO"), clamp(p.o * 1.5 - 0.4) * come); } else { const q = p.uv || [0, 0, 1, 1], s = 1 / (1 + 0.05 * p.g); G.uniform4f(P.u("uU"), q[0] + (q[2] * (1 - s)) / 2, q[1] + (q[3] * (1 - s)) / 2, q[2] * s, q[3] * s); G.uniform2f(P.u("uS"), p.w, p.h); G.bindTexture(G.TEXTURE_2D, tex[p.c]); G.uniform1f(P.u("uG"), p.g); G.uniform1f(P.u("uO"), p.op * clamp(come * 2)); G.uniform1f(P.u("uB"), p.light); G.uniform1f(P.u("uR"), p.r); G.uniform1f(P.u("uD"), p.deep); } G.drawArrays(G.TRIANGLE_STRIP, 0, 4); }
+      const bgF = 1 - ease(seg(sp, 0, 0.16)); if (bgF > 0.003) { G.useProgram(BG.p); G.bindVertexArray(bgvao); G.uniform2f(BG.u("uRes"), G.drawingBufferWidth, G.drawingBufferHeight); G.uniform2f(BG.u("uMouse"), ex, ey); G.uniform1f(BG.u("uT"), born / 1000); G.uniform1f(BG.u("uCome"), clamp(come * 1.3)); G.uniform1f(BG.u("uFade"), bgF); G.drawArrays(G.TRIANGLES, 0, 3); }
       G.bindVertexArray(null);
     });
     return () => { alive = false; off(); live?.pause(); ro.disconnect(); clearTimeout(again); removeEventListener("resize", refit); removeEventListener("pointermove", mv); pd?.removeEventListener("pointerdown", dn); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); S.free(); };
