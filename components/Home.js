@@ -2,11 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { TOOLS } from "@/lib/ui/tools";
 import Stage from "@/components/home/Stage";
-import Words from "@/components/home/Words";
-import Layers from "@/components/home/Layers";
 import Sphere from "@/components/home/Sphere";
 import TemplateWall from "@/components/home/TemplateWall";
-import Erase from "@/components/home/Erase";
 import End from "@/components/home/End";
 import World from "@/components/home/World";
 import { smooth } from "@/lib/ui/clock";
@@ -73,11 +70,8 @@ export default function Home() {
     <div className="home ed v41" ref={root}>
       <Stage onFiles={drop} />
       <World>
-        <Words />
-        <Layers />
-        <Sphere><Composer /></Sphere>
         <TemplateWall />
-        <Erase />
+        <Sphere><Composer /></Sphere>
         <End onFiles={drop} />
       </World>
       <footer className="ed-foot">
